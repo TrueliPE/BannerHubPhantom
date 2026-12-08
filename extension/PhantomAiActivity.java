@@ -82,7 +82,7 @@ public final class PhantomAiActivity extends Activity implements PhantomAiSessio
         TextView title = text("Phantom AI · " + gameName, 19); title.setTypeface(null, Typeface.BOLD); root.addView(title);
         LinearLayout top = new LinearLayout(this);
         Button back = button("Back"); back.setOnClickListener(v -> finish()); top.addView(back);
-        settings = button("Provider settings"); settings.setOnClickListener(v -> showSettings()); top.addView(settings);
+        settings = button("Provider settings"); settings.setOnClickListener(v -> showSettings());
         Button clear = button("New chat"); clear.setOnClickListener(v -> {
             session.close();
             File prefix = null;
@@ -93,7 +93,7 @@ public final class PhantomAiActivity extends Activity implements PhantomAiSessio
             dismissReview();
             session = new PhantomAiSession(this, gameId, new PhantomAiTools(this, gameId, prefix, approval()));
             messages.removeAllViews(); chatChars = 0; onBusy(false); refreshStatus();
-        }); top.addView(clear); root.addView(top);
+        }); top.addView(clear); root.addView(top); root.addView(settings);
         status = text("", 12); root.addView(status);
         consent = new CheckBox(this); consent.setTextColor(0xffeeeeee);
         consent.setText("Send this chat and requested device/game settings/log excerpts to my configured provider. Never send API keys in chat.");

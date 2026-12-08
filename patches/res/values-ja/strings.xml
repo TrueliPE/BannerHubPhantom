@@ -107,7 +107,7 @@
     <string name="ando_str_single_file_type_mismatch">ファイル形式が一致しません</string>
     <string name="android.credentials.TYPE_PASSWORD_CREDENTIAL">パスワード</string>
     <string name="androidx.credentials.TYPE_PUBLIC_KEY_CREDENTIAL">パスキー</string>
-    <string name="app_name">GameHub Lite</string>
+    <string name="app_name">BannerHub Phantom</string>
     <string name="app_update_background_downloading">バックグラウンドで最新のバージョンをダウンロード中です…</string>
     <string name="app_update_click_hint">クリックでインストール</string>
     <string name="app_update_close">閉じる</string>

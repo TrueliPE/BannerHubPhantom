@@ -138,7 +138,7 @@ Login PIN:"</string>
     <string name="android.credentials.TYPE_PASSWORD_CREDENTIAL">Password</string>
     <string name="androidx.credentials.TYPE_PUBLIC_KEY_CREDENTIAL">Passkey</string>
     <string name="androidx_startup">androidx.startup</string>
-    <string name="app_name">GameHub Lite</string>
+    <string name="app_name">BannerHub Phantom</string>
     <string name="app_update_background_downloading">Downloading new version in the background…</string>
     <string name="app_update_click_hint">Click to install</string>
     <string name="app_update_close">Close</string>

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" standalone="no"?><manifest xmlns:android="http://schemas.android.com/apk/res/android" android:compileSdkVersion="23" android:compileSdkVersionCodename="6.0-2438415" package="gamehub.lite" platformBuildVersionCode="23" platformBuildVersionName="6.0-2438415">
+<?xml version="1.0" encoding="utf-8" standalone="no"?><manifest xmlns:android="http://schemas.android.com/apk/res/android" android:compileSdkVersion="23" android:compileSdkVersionCodename="6.0-2438415" package="com.phantom.bannerhub" platformBuildVersionCode="23" platformBuildVersionName="6.0-2438415">
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
@@ -52,19 +52,19 @@
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false"/>
     <uses-feature android:name="android.hardware.sensor.gyroscope" android:required="false"/>
     <uses-feature android:name="android.hardware.type.pc" android:required="false"/>
-    <uses-permission android:name="gamehub.lite_com.bbk.launcher2.permission.READ_SETTINGS"/>
-    <uses-permission android:name="gamehub.lite_com.bbk.launcher2.permission.WRITE_SETTINGS"/>
+    <uses-permission android:name="com.phantom.bannerhub_com.bbk.launcher2.permission.READ_SETTINGS"/>
+    <uses-permission android:name="com.phantom.bannerhub_com.bbk.launcher2.permission.WRITE_SETTINGS"/>
     <uses-permission android:maxSdkVersion="30" android:name="android.permission.BLUETOOTH_ADMIN"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.FLASHLIGHT"/>
-    <permission android:name="gamehub.lite.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature"/>
-    <uses-permission android:name="gamehub.lite.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>
+    <permission android:name="com.phantom.bannerhub.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature"/>
+    <uses-permission android:name="com.phantom.bannerhub.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>
     <uses-permission-sdk-23 android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission-sdk-23 android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS"/>
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
     <supports-screens android:anyDensity="true" android:largeScreens="true" android:normalScreens="true" android:resizeable="true" android:smallScreens="true"/>
-    <application android:allowBackup="true" android:allowNativeHeapPointerTagging="false" android:appCategory="game" android:appComponentFactory="androidx.core.app.CoreComponentFactory" android:debuggable="true" android:extractNativeLibs="true" android:hardwareAccelerated="true" android:icon="@mipmap/ic_launcher" android:isGame="true" android:label="GameHub Revanced" android:largeHeap="true" android:name="com.xj.app.App" android:networkSecurityConfig="@xml/network_security_config" android:requestLegacyExternalStorage="true" android:supportsRtl="true" android:theme="@style/Theme.Component">
+    <application android:allowBackup="true" android:allowNativeHeapPointerTagging="false" android:appCategory="game" android:appComponentFactory="androidx.core.app.CoreComponentFactory" android:debuggable="true" android:extractNativeLibs="true" android:hardwareAccelerated="true" android:icon="@mipmap/ic_launcher" android:isGame="true" android:label="@string/app_name" android:largeHeap="true" android:name="com.xj.app.App" android:networkSecurityConfig="@xml/network_security_config" android:requestLegacyExternalStorage="true" android:supportsRtl="true" android:theme="@style/Theme.Component">
         <meta-data android:name="ScopedStorage" android:value="true"/>
         <activity android:exported="true" android:name="com.xj.app.SplashActivity" android:screenOrientation="sensorLandscape" android:theme="@style/AppTheme_Splash"/>
         <activity android:exported="true" android:name="com.xj.app.DeepLinkRouterActivity" android:theme="@style/AppTheme_Splash">
@@ -116,7 +116,7 @@
         <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize" android:name="com.xj.landscape.launcher.ui.device.ProductDocActivity" android:screenOrientation="sensorLandscape"/>
         <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize" android:excludeFromRecents="true" android:exported="true" android:name="com.xj.landscape.launcher.ui.gamedetail.GameDetailActivity" android:screenOrientation="sensorLandscape" android:taskAffinity="">
             <intent-filter>
-                <action android:name="gamehub.lite.LAUNCH_GAME"/>
+                <action android:name="com.phantom.bannerhub.LAUNCH_GAME"/>
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
@@ -173,11 +173,11 @@
         <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize" android:name="com.xj.landscape.launcher.ui.guide.GuideCreateInfoActivity" android:screenOrientation="sensorLandscape"/>
         <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize" android:name="com.xj.landscape.launcher.ui.preview.PreviewImageActivity" android:screenOrientation="sensorLandscape"/>
         <activity android:configChanges="orientation" android:name="com.xj.common.preview.PreviewMediaActivity" android:screenOrientation="sensorLandscape" android:theme="@style/ActivityTranslucent"/>
-        <provider android:authorities="gamehub.lite.apkUpdateFileProvider" android:exported="false" android:grantUriPermissions="true" android:name="com.xj.landscape.launcher.config.AppUpdateFileProvider">
+        <provider android:authorities="com.phantom.bannerhub.apkUpdateFileProvider" android:exported="false" android:grantUriPermissions="true" android:name="com.xj.landscape.launcher.config.AppUpdateFileProvider">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/app_update_file"/>
         </provider>
         <service android:name="com.xj.apk.update.service.DownloadService" android:foregroundServiceType="specialUse"/>
-        <provider android:authorities="gamehub.lite.apkUpdateFileProvider" android:exported="false" android:grantUriPermissions="true" android:name="com.xj.apk.update.config.AppUpdateFileProvider">
+        <provider android:authorities="com.phantom.bannerhub.apkUpdateFileProvider" android:exported="false" android:grantUriPermissions="true" android:name="com.xj.apk.update.config.AppUpdateFileProvider">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/app_update_file"/>
         </provider>
         <activity android:configChanges="keyboardHidden|orientation|screenSize" android:name="com.xj.apk.update.view.UpdateDialogActivity" android:theme="@style/AppUpdate.UpdateDialog"/>
@@ -252,7 +252,7 @@
         <activity android:configChanges="fontScale|keyboard|keyboardHidden|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode" android:name="com.xj.module_pcstream.activity.PcStreamSettingActivity" android:screenOrientation="sensorLandscape"/>
         <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize" android:launchMode="singleTask" android:name="com.xj.module_pcstream.activity.PcStreamAddGameActivity" android:screenOrientation="sensorLandscape"/>
         <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize" android:name="com.xj.module_pcstream.activity.PcStreamAddGameSelectPathActivity" android:screenOrientation="sensorLandscape"/>
-        <provider android:authorities="gamehub.lite_poster.com.xiaoji.egggame.mod" android:enabled="true" android:exported="true" android:name="com.streaming.PosterContentProvider"/>
+        <provider android:authorities="com.phantom.bannerhub_poster.com.xiaoji.egggame.mod" android:enabled="true" android:exported="true" android:name="com.streaming.PosterContentProvider"/>
         <meta-data android:name="android.game_mode_config" android:resource="@xml/game_mode_config"/>
         <activity android:configChanges="fontScale|keyboard|keyboardHidden|layoutDirection|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode" android:enableOnBackInvokedCallback="true" android:exported="true" android:name="com.streaming.PcView" android:resizeableActivity="true" android:screenOrientation="sensorLandscape">
             <meta-data android:name="WindowManagerPreference:FreeformWindowSize" android:value="system-default"/>
@@ -296,7 +296,7 @@
         <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize" android:name="com.xj.adb.wifiui.ui.AdbActivationActivity" android:screenOrientation="sensorLandscape"/>
         <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize" android:name="com.xj.adb.wifiui.ui.AdbActivationSuccessActivity" android:screenOrientation="sensorLandscape"/>
         <activity android:name="com.xj.pcvirtualbtn.ControlsProfileListActivity" android:screenOrientation="sensorLandscape"/>
-        <provider android:authorities="gamehub.lite.share.sharefileprovider" android:exported="false" android:grantUriPermissions="true" android:name="com.xj.common.share.ShareFileProvider">
+        <provider android:authorities="com.phantom.bannerhub.share.sharefileprovider" android:exported="false" android:grantUriPermissions="true" android:name="com.xj.common.share.ShareFileProvider">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_file_paths"/>
         </provider>
         <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize" android:name="com.xj.common.utils.GetGpuInfo" android:screenOrientation="sensorLandscape"/>
@@ -310,7 +310,7 @@
                 <action android:name="com.shortcut.core.normal_create"/>
             </intent-filter>
         </receiver>
-        <provider android:authorities="gamehub.lite.androidx-startup" android:exported="false" android:name="androidx.startup.InitializationProvider">
+        <provider android:authorities="com.phantom.bannerhub.androidx-startup" android:exported="false" android:name="androidx.startup.InitializationProvider">
             <meta-data android:name="com.drake.net.internal.NetInitializer" android:value="androidx.startup"/>
             <meta-data android:name="com.king.logx.initialize.LogXInitializer" android:value="androidx.startup"/>
             <meta-data android:name="androidx.lifecycle.ProcessLifecycleInitializer" android:value="androidx.startup"/>
@@ -318,13 +318,13 @@
         </provider>
         <meta-data android:name="android.notch_support" android:value="true"/>
         <activity android:name="com.lxj.xpopup.util.XPermission$PermissionActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
-        <provider android:authorities="gamehub.lite.luckProvider" android:exported="false" android:grantUriPermissions="true" android:name="com.luck.picture.lib.basic.PictureFileProvider">
+        <provider android:authorities="com.phantom.bannerhub.luckProvider" android:exported="false" android:grantUriPermissions="true" android:name="com.luck.picture.lib.basic.PictureFileProvider">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/ps_file_paths"/>
         </provider>
         <activity android:configChanges="keyboardHidden|orientation|screenSize" android:name="com.luck.picture.lib.basic.PictureSelectorTransparentActivity" android:theme="@style/Picture.Theme.Translucent"/>
         <activity android:configChanges="keyboardHidden|orientation|screenSize" android:exported="false" android:name="com.blankj.utilcode.util.UtilsTransActivity4MainProcess" android:theme="@style/ActivityTranslucent" android:windowSoftInputMode="stateAlwaysHidden"/>
         <activity android:configChanges="keyboardHidden|orientation|screenSize" android:exported="false" android:multiprocess="true" android:name="com.blankj.utilcode.util.UtilsTransActivity" android:theme="@style/ActivityTranslucent" android:windowSoftInputMode="stateAlwaysHidden"/>
-        <provider android:authorities="gamehub.lite.utilcode.fileprovider" android:exported="false" android:grantUriPermissions="true" android:name="com.blankj.utilcode.util.UtilsFileProvider">
+        <provider android:authorities="com.phantom.bannerhub.utilcode.fileprovider" android:exported="false" android:grantUriPermissions="true" android:name="com.blankj.utilcode.util.UtilsFileProvider">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/util_code_provider_paths"/>
         </provider>
         <service android:exported="false" android:name="com.blankj.utilcode.util.MessengerUtils$ServerService">
@@ -337,7 +337,7 @@
         <service android:enabled="false" android:exported="false" android:name="androidx.camera.core.impl.MetadataHolderService">
             <meta-data android:name="androidx.camera.core.impl.MetadataHolderService.DEFAULT_CONFIG_PROVIDER" android:value="androidx.camera.camera2.Camera2Config$DefaultProvider"/>
         </service>
-        <provider android:authorities="gamehub.lite.provider" android:exported="false" android:grantUriPermissions="true" android:name="androidx.core.content.FileProvider">
+        <provider android:authorities="com.phantom.bannerhub.provider" android:exported="false" android:grantUriPermissions="true" android:name="androidx.core.content.FileProvider">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/>
         </provider>
         <service android:enabled="true" android:exported="false" android:name="androidx.credentials.playservices.CredentialProviderMetadataHolder">
@@ -350,12 +350,12 @@
         <uses-library android:name="androidx.window.sidecar" android:required="false"/>
         <service android:directBootAware="true" android:exported="false" android:name="androidx.room.MultiInstanceInvalidationService"/>
         <service android:enabled="true" android:exported="false" android:name="com.efs.sdk.memleaksdk.monitor.UMonitorService" android:process=":u_heap"/>
-        <provider android:authorities="gamehub.lite.andoFileProvider" android:exported="false" android:grantUriPermissions="true" android:name="ando.file.core.FileProvider">
+        <provider android:authorities="com.phantom.bannerhub.andoFileProvider" android:exported="false" android:grantUriPermissions="true" android:name="ando.file.core.FileProvider">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/ando_paths"/>
         </provider>
         <activity android:exported="false" android:name="com.xiaoji.sdk.debug.GcmDebugActivity" android:screenOrientation="landscape"/>
         <activity android:exported="false" android:name="com.xiaoji.sdk.debug.GcmVibrationMotorActivity" android:screenOrientation="landscape"/>
-        <provider android:authorities="gamehub.lite.psplay.fileprovider" android:exported="false" android:grantUriPermissions="true" android:name="com.xj.psplay.provider.PsFileProvider">
+        <provider android:authorities="com.phantom.bannerhub.psplay.fileprovider" android:exported="false" android:grantUriPermissions="true" android:name="com.xj.psplay.provider.PsFileProvider">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/filepaths"/>
         </provider>
         <activity android:configChanges="keyboard|keyboardHidden|orientation|screenSize" android:exported="true" android:name="com.xj.psplay.main.MainActivity" android:screenOrientation="sensorLandscape"/>
@@ -376,7 +376,7 @@
         <service android:enabled="true" android:exported="false" android:foregroundServiceType="connectedDevice" android:name="com.xiaoji.wifi.adb.AdbPairingService"/>
         <activity android:exported="false" android:name="com.google.android.play.core.common.PlayCoreDialogWrapperActivity" android:stateNotNeeded="true" android:theme="@style/Theme.PlayCore.Transparent"/>
         <activity android:excludeFromRecents="true" android:exported="true" android:name="app.revanced.extension.gamehub.filemanager.MTDataFilesWakeUpActivity" android:noHistory="true" android:taskAffinity="com.xiaoji.egggame.MTDataFilesWakeUp"/>
-        <provider android:authorities="gamehub.lite.app.revanced.extension.gamehub.filemanager.MTDataFilesProvider" android:exported="true" android:grantUriPermissions="true" android:name="app.revanced.extension.gamehub.filemanager.MTDataFilesProvider" android:permission="android.permission.MANAGE_DOCUMENTS">
+        <provider android:authorities="com.phantom.bannerhub.app.revanced.extension.gamehub.filemanager.MTDataFilesProvider" android:exported="true" android:grantUriPermissions="true" android:name="app.revanced.extension.gamehub.filemanager.MTDataFilesProvider" android:permission="android.permission.MANAGE_DOCUMENTS">
             <intent-filter>
                 <action android:name="android.content.action.DOCUMENTS_PROVIDER"/>
             </intent-filter>

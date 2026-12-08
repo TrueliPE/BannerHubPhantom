@@ -1,26 +1,46 @@
-name: Build APK (Quick — Normal only)
+name: Build BannerHub Phantom Debug APK
 
 on:
   push:
-    tags:
-      - 'v*-pre*'
-      - 'v*-beta*'
+    branches: [main]
+    paths:
+      - '.github/workflows/build_apk.yml'
+      - 'patches/**'
+      - 'extension/**'
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phantom-debug-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-22.04
+    timeout-minutes: 40
     permissions:
       contents: read
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - name: Download original APK
         run: |
-          gh release download base-apk --pattern "*.apk" -D base/ -R ${{ github.repository }}
-          ls base/
+          gh release download base-apk \
+            --pattern 'Gamehub-5.3.5-Revanced-Normal.apk' -D base/ \
+            -R The412Banner/BannerHub
+          echo '42939c989f4206311f3bdd969279158e567b12222dc165f82670728d7580fd54  base/Gamehub-5.3.5-Revanced-Normal.apk' | sha256sum --check --strict
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -29,8 +49,7 @@ jobs:
           APKTOOL_VER=2.9.3
           mkdir -p $HOME/bin
           wget -q "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VER}/apktool_${APKTOOL_VER}.jar" -O $HOME/bin/apktool.jar
-          wget -q "https://raw.githubusercontent.com/iBotPeaches/Apktool/master/scripts/linux/apktool" -O $HOME/bin/apktool
-          chmod +x $HOME/bin/apktool
+          # Invoke the pinned jar directly; no mutable wrapper script is needed.
           echo "$HOME/bin" >> $GITHUB_PATH
           java -jar $HOME/bin/apktool.jar --version
 
@@ -60,9 +79,36 @@ jobs:
             echo "No patches to apply."
           fi
 
+      - name: Apply and validate Phantom branding
+        run: |
+          python3 << 'PYEOF'
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+
+          android = '{http://schemas.android.com/apk/res/android}'
+          manifest = ET.parse('apktool_out/AndroidManifest.xml').getroot()
+          assert manifest.attrib['package'] == 'com.phantom.bannerhub'
+          app = manifest.find('application')
+          assert app.attrib[android + 'name'] == 'com.xj.app.App'
+          assert app.attrib[android + 'label'] == '@string/app_name'
+          assert app.attrib[android + 'debuggable'] == 'true'
+          for provider in app.findall('provider'):
+              assert provider.attrib[android + 'authorities'].startswith('com.phantom.bannerhub')
+          for path in Path('apktool_out/res').glob('values*/strings.xml'):
+              text = path.read_text(encoding='utf-8')
+              text = re.sub(r'(<string\s+name="app_name"[^>]*>).*?(</string>)',
+                            r'\g<1>BannerHub Phantom\2', text, flags=re.DOTALL)
+              path.write_text(text, encoding='utf-8')
+              for item in ET.parse(path).getroot().findall('string'):
+                  if item.attrib.get('name') == 'app_name':
+                      assert item.text == 'BannerHub Phantom'
+          print('Phantom package, application class, label, debug flag and provider authorities verified.')
+          PYEOF
+
       - name: Inject build version
         run: |
-          VERSION=${GITHUB_REF_NAME#v}
+          VERSION="0.1.${GITHUB_RUN_NUMBER}-phantom-debug"
           echo "Build version: $VERSION"
           # Use | as sed delimiter so branch names containing / (e.g. fix/foo) don't break the s/// expression.
           sed -i "s|^  versionName: .*|  versionName: $VERSION|" apktool_out/apktool.yml
@@ -912,21 +958,10 @@ jobs:
           print("GameDetailActivity auto-launch finish patch applied.")
           PYEOF
 
-      - name: Patch package name for pre/beta (isolate from stable installs)
-        run: |
-          sed -i "s/gamehub\.lite/com.tencent.ig/g" apktool_out/AndroidManifest.xml
-          sed -i 's/android:label="GameHub Revanced"/android:label="BannerHub PuBG"/' apktool_out/AndroidManifest.xml
 
-      - name: Bundle libGameScopeVK.so fallback
+      - name: Rebuild and sign Phantom Debug APK
         run: |
-          # Firmware 1.4.8+ deletes usr/lib/libGameScopeVK.so; BhFrameGenWriter restores it
-          # from this asset before each launch (see extension/BhFrameGenWriter.java).
-          mkdir -p apktool_out/assets/bannerhub
-          cp bundled/libGameScopeVK.so apktool_out/assets/bannerhub/libGameScopeVK.so
-
-      - name: Rebuild and Sign (Normal variant only)
-        run: |
-          echo "Building Normal variant (com.tencent.ig — pre/beta isolated package)..."
+          echo "Building BannerHub Phantom (com.phantom.bannerhub)..."
 
           # Rebuild
           java -jar $HOME/bin/apktool.jar b apktool_out -o rebuilt-unsigned.apk
@@ -945,16 +980,12 @@ jobs:
           zip -j rebuilt-unsigned.apk classes18.dex
 
           # Align
-          ${ANDROID_SDK_ROOT}/build-tools/$(ls ${ANDROID_SDK_ROOT}/build-tools | tail -1)/zipalign -f -v 4 rebuilt-unsigned.apk rebuilt-aligned.apk
+          "$ANDROID_SDK_ROOT/build-tools/$BUILD_TOOLS/zipalign" -P 16 -f -v 4 rebuilt-unsigned.apk rebuilt-aligned.apk
 
-          # Sign — sanitize ref name (branches like fix/foo would put / in the file path).
-          # Also export SAFE_REF for the artifact-upload step via $GITHUB_ENV: GitHub
-          # Actions expressions don't include a replace() function, so we can't sanitize
-          # in the YAML expression itself.
-          SAFE_REF="${GITHUB_REF_NAME//\//-}"
-          echo "SAFE_REF=$SAFE_REF" >> "$GITHUB_ENV"
-          APK_NAME="BannerHub-${SAFE_REF}-Normal.apk"
-          ${ANDROID_SDK_ROOT}/build-tools/$(ls ${ANDROID_SDK_ROOT}/build-tools | tail -1)/apksigner sign \
+          # Public upstream test credentials are suitable only for debug artifacts.
+          APK_NAME="BannerHub-Phantom-${GITHUB_RUN_NUMBER}-Debug.apk"
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+          "$ANDROID_SDK_ROOT/build-tools/$BUILD_TOOLS/apksigner" sign \
             --key testkey.pk8 \
             --cert testkey.x509.pem \
             --v1-signing-enabled true \
@@ -965,9 +996,49 @@ jobs:
 
           echo "Done: $APK_NAME ($(du -sh "$APK_NAME" | cut -f1))"
 
+      - name: Verify final APK and unchanged native libraries and assets
+        run: |
+          BUILD_TOOLS=$(ls "$ANDROID_SDK_ROOT/build-tools" | sort -V | tail -1)
+          TOOLS="$ANDROID_SDK_ROOT/build-tools/$BUILD_TOOLS"
+          "$TOOLS/apksigner" verify --verbose "$APK_NAME"
+          "$TOOLS/zipalign" -c -P 16 -v 4 "$APK_NAME"
+          "$TOOLS/aapt" dump badging "$APK_NAME" > apk-badging.txt
+          grep -F "package: name='com.phantom.bannerhub'" apk-badging.txt
+          grep -Fx "application-label:'BannerHub Phantom'" apk-badging.txt
+          grep -Fx 'application-debuggable' apk-badging.txt
+          python3 << 'PYEOF'
+          import hashlib
+          import os
+          from zipfile import ZipFile
+
+          def digest(archive, name):
+              result = hashlib.sha256()
+              with archive.open(name) as stream:
+                  for block in iter(lambda: stream.read(1024 * 1024), b''):
+                      result.update(block)
+              return result.digest()
+
+          with ZipFile('base/Gamehub-5.3.5-Revanced-Normal.apk') as base, ZipFile(os.environ['APK_NAME']) as built:
+              protected = lambda name: name.startswith(('lib/', 'assets/')) and not name.endswith('/')
+              original = {name for name in base.namelist() if protected(name)}
+              final = {name for name in built.namelist() if protected(name)}
+              assert original == final, f'Native/asset entry set changed: {original ^ final}'
+              for name in sorted(original):
+                  assert digest(base, name) == digest(built, name), f'Native/asset bytes changed: {name}'
+              assert digest(base, 'classes12.dex') == digest(built, 'classes12.dex')
+              assert 'classes18.dex' in built.namelist()
+          print(f'All {len(original)} native library/asset entries and classes12.dex preserved byte-for-byte; extension dex present.')
+          PYEOF
+          sha256sum "$APK_NAME" > "$APK_NAME.sha256"
+
       - name: Upload APK as artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BannerHub-pre-${{ env.SAFE_REF }}
-          path: BannerHub-*.apk
-          retention-days: 30
+          name: BannerHub-Phantom-Debug-${{ github.run_number }}
+          path: |
+            ${{ env.APK_NAME }}
+            ${{ env.APK_NAME }}.sha256
+            apk-badging.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

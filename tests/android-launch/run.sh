@@ -29,4 +29,16 @@ adb shell am instrument -w -r com.phantom.launchtest/com.phantom.launchtest.Andr
 grep -F 'PHANTOM_LAUNCH_TESTS_OK:' "$WORK/instrumentation.txt"
 adb shell dumpsys activity activities > "$WORK/activity.txt"
 grep -E 'mResumedActivity:.*com.android.settings' "$WORK/activity.txt"
+# A resumed Activity can precede its first frame; wait for accessibility idle and content.
+adb shell uiautomator dump /sdcard/phantom-launch-window.xml
+adb pull /sdcard/phantom-launch-window.xml "$WORK/window.xml"
+python3 - "$WORK/window.xml" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+nodes = ET.parse(sys.argv[1]).getroot().iter('node')
+assert any(node.get('package') == 'com.android.settings' and
+           (node.get('text', '').strip() or node.get('content-desc', '').strip())
+           for node in nodes), 'Settings has not rendered accessible content'
+print('Android Settings rendered visible content.')
+PY
 adb exec-out screencap -p > "$WORK/launched-settings.png"

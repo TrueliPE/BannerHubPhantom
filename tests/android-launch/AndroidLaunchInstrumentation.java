@@ -63,15 +63,11 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
                 }
             }
             int aiPassed = 0;
-            for (String check : new String[] {"AiEngineChecks", "AiToolsChecks"}) {
+            for (String check : new String[] {"AiEngineChecks", "AiToolsChecks", "AiMenuChecks"}) {
                 aiPassed += (Integer) Class.forName("com.phantom.ai." + check)
                         .getMethod("run", Context.class).invoke(null, context);
             }
-            Activity aiActivity = startActivitySync(new Intent()
-                    .setClassName(context, "com.phantom.ai.PhantomAiActivity")
-                    .putExtra("com.phantom.ai.GAME_ID", "ai_regression")
-                    .putExtra("com.phantom.ai.GAME_NAME", "The Witcher 3: Wild Hunt — Complete Edition")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            Activity aiActivity = launchAi(context);
             waitForIdleSync();
             final int[] uiChecks = new int[1];
             final Throwable[] aiUiError = new Throwable[1];
@@ -94,6 +90,15 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
             aiPassed += uiChecks[0];
             aiPassed += (Integer) Class.forName("com.phantom.ai.AiToolsChecks")
                     .getMethod("exerciseApproval", Activity.class).invoke(null, aiActivity);
+            aiPassed += aiCheck(aiActivity, "exerciseHistoryPrepare");
+            runOnMainSync(aiActivity::finish);
+            waitForIdleSync();
+            Activity restoredAi = launchAi(context);
+            aiPassed += aiCheck(restoredAi, "exerciseHistoryRestored");
+            runOnMainSync(restoredAi::finish);
+            waitForIdleSync();
+            Activity clearedAi = launchAi(context);
+            aiPassed += aiCheck(clearedAi, "exerciseHistoryCleared");
             waitForIdleSync();
             getUiAutomation().waitForIdle(1000, 10000);
             android.graphics.Bitmap aiScreenshot = getUiAutomation().takeScreenshot();
@@ -103,7 +108,7 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
                 if (!aiScreenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, file))
                     throw new AssertionError("Assistant screenshot encoding");
             } finally { aiScreenshot.recycle(); }
-            runOnMainSync(aiActivity::finish);
+            runOnMainSync(clearedAi::finish);
             int maliPassed = 0;
             for (String check : new String[] {"MaliRuntimeChecks", "MaliSettingsChecks"}) {
                 maliPassed += (Integer) Class.forName("com.phantom.mali." + check)
@@ -248,6 +253,28 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
             output.putString("stream", android.util.Log.getStackTraceString(error));
             finish(Activity.RESULT_CANCELED, output);
         }
+    }
+
+    private Activity launchAi(Context context) {
+        return startActivitySync(new Intent().setClassName(context, "com.phantom.ai.PhantomAiActivity")
+                .putExtra("com.phantom.ai.GAME_ID", "ai_regression")
+                .putExtra("com.phantom.ai.GAME_NAME", "The Witcher 3: Wild Hunt — Complete Edition")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    private int aiCheck(Activity activity, String method) throws Exception {
+        waitForIdleSync();
+        int[] count = {0}; Throwable[] failure = {null};
+        runOnMainSync(() -> {
+            try {
+                if (activity.getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+                    throw new AssertionError("Assistant must open in landscape");
+                count[0] = (Integer) Class.forName("com.phantom.ai.AiToolsChecks")
+                        .getMethod(method, Activity.class).invoke(null, activity);
+            } catch (Throwable error) { failure[0] = error; }
+        });
+        if (failure[0] != null) throw new AssertionError(method, failure[0]);
+        return count[0];
     }
 
     public static final class FixtureActivity extends Activity {

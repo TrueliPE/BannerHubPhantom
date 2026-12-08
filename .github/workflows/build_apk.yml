@@ -154,6 +154,7 @@ jobs:
           assistant = next(item for item in app.findall('activity')
                            if item.attrib.get(android + 'name') == 'com.phantom.ai.PhantomAiActivity')
           assert assistant.attrib[android + 'exported'] == 'false'
+          assert assistant.attrib[android + 'screenOrientation'] == 'sensorLandscape'
           for provider in app.findall('provider'):
               assert provider.attrib[android + 'authorities'].startswith('com.phantom.bannerhub')
           for path in Path('apktool_out/res').glob('values*/strings.xml'):

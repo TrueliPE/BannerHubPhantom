@@ -1,11 +1,15 @@
 package com.phantom.ai;
 
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.os.Looper;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Constructor;
@@ -38,6 +42,7 @@ public final class AiEngineChecks {
     private static Class<?> listenerType;
     private static Class<?> factoryType;
     private static Class<?> clientType;
+    private static Class<?> historyType;
 
     private AiEngineChecks() {}
 
@@ -262,6 +267,7 @@ public final class AiEngineChecks {
     }
 
     private static Object session(Context context, Exchange exchange, Tools tools) throws Exception {
+        clearHistory(context, "immutable_fixture_game");
         return session(context, exchange, tools, "immutable_fixture_game", "Fixture Game");
     }
 
@@ -296,6 +302,7 @@ public final class AiEngineChecks {
 
     private static void checkGameNameBinding(Context context) throws Exception {
         String unicodeTitle = "Привет \"Dragon\" 🐉";
+        for (String game : new String[] {"game:dragon-42", "other-game", "unnamed-id"}) clearHistory(context, game);
         Exchange firstExchange = new Exchange();
         Fixture initial = new Fixture(200, reply(null, new JSONArray().put(call("name_tool", "read_device", "{}"))));
         Fixture toolTurn = new Fixture(200, reply("Tool answer", null));
@@ -402,9 +409,10 @@ public final class AiEngineChecks {
             expect("transport disconnects after success", first.disconnected && second.disconnected);
             Result followup = send(session, "Follow up"); followup.await();
             JSONArray history = third.body().getJSONArray("messages");
-            expect("complete turn retained for followup", history.length() == 7
-                    && "assistant".equals(history.getJSONObject(5).getString("role"))
-                    && "user".equals(history.getJSONObject(6).getString("role")));
+            expect("followup retains only user and final assistant text", history.length() == 4
+                    && "assistant".equals(history.getJSONObject(2).getString("role"))
+                    && "user".equals(history.getJSONObject(3).getString("role"))
+                    && !history.getJSONObject(2).has("tool_calls"));
             expect("game context remains immutable", history.getJSONObject(0).getString("content").contains("immutable_fixture_game"));
         } finally { close(session); }
     }
@@ -634,6 +642,240 @@ public final class AiEngineChecks {
         }
     }
 
+    private static void clearHistory(Context context, String game) throws Exception {
+        invoke(historyType.getMethod("clear", Context.class, String.class), null, context, game);
+    }
+
+    private static JSONArray display(Context context, String game) throws Exception {
+        return (JSONArray) invoke(historyType.getMethod("loadDisplay", Context.class, String.class),
+                null, context, game);
+    }
+
+    private static void appendDisplay(Context context, String game, String role, String text) throws Exception {
+        invoke(historyType.getMethod("appendDisplay", Context.class, String.class, String.class, String.class),
+                null, context, game, role, text);
+    }
+
+    private static File historyFile(Context context, String game) throws Exception {
+        Method method = historyType.getDeclaredMethod("file", Context.class, String.class);
+        method.setAccessible(true);
+        return (File) invoke(method, null, context, game);
+    }
+
+    private static byte[] fileBytes(File file) throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try (FileInputStream input = new FileInputStream(file)) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+        }
+        return output.toByteArray();
+    }
+
+    private static void checkPersistentHistory(Context context) throws Exception {
+        String game = "history-reopen-fixture";
+        String other = "history-other-fixture";
+        clearHistory(context, game);
+        clearHistory(context, other);
+        appendDisplay(context, game, "user", "Visible question " + KEY);
+        appendDisplay(context, game, "assistant", "Visible answer " + KEY);
+        Exchange initial = new Exchange();
+        initial.fixtures.add(new Fixture(200, reply(null, new JSONArray()
+                .put(call("persist_read", "read_device", "{}"))
+                .put(call("persist_approval", "propose_config", "{}")))));
+        initial.fixtures.add(new Fixture(200, reply("Persisted final answer " + KEY, null)));
+        Tools tools = new Tools(); tools.humanApproved = true;
+        Object original = session(context, initial, tools, game, "Durable game");
+        try { send(original, "Persisted user question " + KEY).await(); }
+        finally { close(original); }
+        try {
+            Exchange reopenedExchange = new Exchange();
+            Fixture reopenedRequest = new Fixture(200, reply("Reopened answer", null));
+            reopenedExchange.fixtures.add(reopenedRequest);
+            Object reopened = session(context, reopenedExchange, new Tools(), game, "Durable game");
+            try {
+                send(reopened, "Continue").await();
+                JSONArray messages = reopenedRequest.body().getJSONArray("messages");
+                expect("reopened session restores prior user and final answer", messages.length() == 4
+                        && messages.getJSONObject(1).getString("content").startsWith("Persisted user question")
+                        && messages.getJSONObject(2).getString("content").startsWith("Persisted final answer"));
+                for (int i = 1; i < messages.length(); i++) {
+                    JSONObject item = messages.getJSONObject(i);
+                    expect("durable context never replays tool results or approvals", !"tool".equals(item.getString("role"))
+                            && !item.has("tool_calls") && !item.has("tool_call_id"));
+                }
+                expect("durable context redacts configured key", !messages.toString().contains(KEY));
+            } finally { close(reopened); }
+            JSONArray visible = display(context, game);
+            expect("visible transcript survives session close", visible.length() == 2
+                    && "user".equals(visible.getJSONObject(0).getString("role"))
+                    && "assistant".equals(visible.getJSONObject(1).getString("role")));
+            expect("visible transcript redacts known key", !visible.toString().contains(KEY));
+            expect("other game has no visible transcript", display(context, other).length() == 0);
+            Exchange otherExchange = new Exchange();
+            Fixture otherRequest = new Fixture(200, reply("Other answer", null));
+            otherExchange.fixtures.add(otherRequest);
+            Object otherSession = session(context, otherExchange, new Tools(), other, "Other");
+            try {
+                send(otherSession, "Independent question").await();
+                expect("other game has no model transcript", otherRequest.body().getJSONArray("messages").length() == 2);
+            } finally { close(otherSession); }
+
+            for (int change = 0; change < 3; change++) {
+                String endpoint = change == 2 ? "https://history-provider.invalid/v1" : ENDPOINT;
+                String model = change >= 1 ? "history-new-model" : "fixture-model";
+                save(context, endpoint, model, "history-replacement-key");
+                Exchange switchedExchange = new Exchange();
+                Fixture request = new Fixture(200, reply("Provider answer", null));
+                switchedExchange.fixtures.add(request);
+                Object switched = session(context, switchedExchange, new Tools(), game, "Durable game");
+                try {
+                    send(switched, "New provider context").await();
+                    expect("credential model and endpoint changes each discard model history",
+                            request.body().getJSONArray("messages").length() == 2);
+                    expect("provider changes preserve visible transcript", display(context, game).length() == 2);
+                } finally { close(switched); }
+            }
+            clearHistory(context, game);
+            expect("explicit clear removes visible transcript", display(context, game).length() == 0);
+            Exchange clearedExchange = new Exchange();
+            Fixture clearedRequest = new Fixture(200, reply("Fresh answer", null));
+            clearedExchange.fixtures.add(clearedRequest);
+            Object cleared = session(context, clearedExchange, new Tools(), game, "Durable game");
+            try {
+                send(cleared, "Fresh question").await();
+                expect("explicit clear removes model transcript", clearedRequest.body().getJSONArray("messages").length() == 2);
+            } finally { close(cleared); }
+        } finally {
+            clearHistory(context, game);
+            clearHistory(context, other);
+            save(context, ENDPOINT, "fixture-model", KEY);
+        }
+    }
+
+    private static void checkHistoryStorage(Context context) throws Exception {
+        String game = "history-storage-fixture";
+        clearHistory(context, game);
+        try {
+            StringBuilder large = new StringBuilder();
+            for (int i = 0; i < 4000; i++) large.append('x');
+            for (int i = 0; i < 20; i++) appendDisplay(context, game, "user", i + ":" + large + KEY);
+            JSONArray bounded = display(context, game);
+            int chars = 0;
+            for (int i = 0; i < bounded.length(); i++) chars += bounded.getJSONObject(i).getString("content").length();
+            expect("visible history evicts oldest entries at character cap", bounded.length() < 20
+                    && chars <= 64000 && bounded.getJSONObject(bounded.length() - 1).getString("content").startsWith("19:"));
+            clearHistory(context, game);
+            for (int i = 0; i < 68; i++) appendDisplay(context, game, "user", "entry-" + i);
+            bounded = display(context, game);
+            expect("visible history caps entry count and keeps newest", bounded.length() <= 64
+                    && "entry-67".equals(bounded.getJSONObject(bounded.length() - 1).getString("content")));
+
+            for (String role : new String[] {"You", "Assistant", "Error", "Settings saved", "Settings not saved"}) {
+                appendDisplay(context, game, role, "Status");
+                JSONArray rows = display(context, game);
+                expect("display preserves native status role tags", role.equals(rows.getJSONObject(rows.length() - 1).getString("role")));
+            }
+            String answer = large.toString() + large + large;
+            Exchange modelExchange = new Exchange();
+            for (int i = 0; i < 4; i++) modelExchange.fixtures.add(new Fixture(200, reply(answer, null)));
+            Object boundedSession = session(context, modelExchange, new Tools(), game, "Storage game");
+            try {
+                for (int i = 0; i < 4; i++) send(boundedSession, i + ":" + large).await();
+            } finally { close(boundedSession); }
+            Exchange reopenedExchange = new Exchange();
+            Fixture boundedRequest = new Fixture(200, reply("Bounded reply", null));
+            reopenedExchange.fixtures.add(boundedRequest);
+            Object reopened = session(context, reopenedExchange, new Tools(), game, "Storage game");
+            try {
+                send(reopened, "Continue bounded context").await();
+                JSONArray model = boundedRequest.body().getJSONArray("messages");
+                int modelChars = 0;
+                for (int i = 1; i < model.length() - 1; i++) modelChars += model.getJSONObject(i).getString("content").length();
+                expect("persisted model character cap evicts whole oldest pairs", model.length() == 8 && modelChars <= 64000
+                        && model.getJSONObject(1).getString("content").startsWith("1:")
+                        && "assistant".equals(model.getJSONObject(6).getString("role")));
+            } finally { close(reopened); }
+            appendDisplay(context, game, "assistant", "private-visible-sentinel " + KEY);
+            File target = historyFile(context, game);
+            byte[] encrypted = fileBytes(target);
+            String disk = new String(encrypted, StandardCharsets.ISO_8859_1);
+            expect("disk stores neither plaintext transcript nor API key", !disk.contains(KEY)
+                    && !disk.contains("private-visible-sentinel") && !disk.contains("entry-67"));
+            java.lang.reflect.Field alias = historyType.getDeclaredField("ALIAS");
+            alias.setAccessible(true);
+            java.security.KeyStore store = java.security.KeyStore.getInstance("AndroidKeyStore");
+            store.load(null);
+            expect("history encryption key remains nonexportable", store.getKey((String) alias.get(null), null).getEncoded() == null);
+            encrypted[encrypted.length - 1] ^= 1;
+            try (FileOutputStream output = new FileOutputStream(target)) { output.write(encrypted); }
+            boolean corruptRejected = false;
+            try { display(context, game); }
+            catch (Exception expected) {
+                corruptRejected = true;
+                expect("history corruption error is sanitized", !expected.toString().contains(KEY) && expected.getCause() == null);
+            }
+            expect("tampered history rejected", corruptRejected);
+            Exchange corruptExchange = new Exchange();
+            Object corrupt = session(context, corruptExchange, new Tools(), game, "Storage game");
+            try {
+                Result result = send(corrupt, "Do not send damaged context"); result.await();
+                expect("corrupt history fails closed before network", result.error != null && corruptExchange.destinations.isEmpty());
+            } finally { close(corrupt); }
+            clearHistory(context, game);
+            expect("clear repairs corrupt history", display(context, game).length() == 0);
+
+            final File unavailable = File.createTempFile("history-unavailable", ".tmp", context.getCacheDir());
+            Context blocked = new ContextWrapper(context) {
+                @Override public Context getApplicationContext() { return this; }
+                @Override public File getNoBackupFilesDir() { return unavailable; }
+            };
+            try {
+                boolean unavailableRejected = false;
+                try { appendDisplay(blocked, game, "user", "Unsaved " + KEY); }
+                catch (Exception expected) { unavailableRejected = true; }
+                expect("unavailable private storage never falls back to plaintext", unavailableRejected);
+                expect("unavailable storage leaves existing transcript unchanged", display(context, game).length() == 0);
+                Exchange unavailableExchange = new Exchange();
+                Object unavailableSession = session(blocked, unavailableExchange, new Tools(), game, "Storage game");
+                try {
+                    Result result = send(unavailableSession, "No insecure fallback"); result.await();
+                    expect("unavailable history prevents untracked network conversation", result.error != null
+                            && unavailableExchange.destinations.isEmpty());
+                } finally { close(unavailableSession); }
+            } finally { unavailable.delete(); }
+        } finally { clearHistory(context, game); }
+    }
+
+    private static void checkClearDuringConversation(Context context) throws Exception {
+        String game = "history-clear-race-fixture";
+        clearHistory(context, game);
+        Exchange exchange = new Exchange();
+        Tools tools = new Tools() ;
+        Fixture request = new Fixture(200, reply("Discard stale answer", null));
+        exchange.fixtures.add(request);
+        exchange.firstOpen = new Runnable() {
+            @Override public void run() {
+                try { clearHistory(context, game); }
+                catch (Exception failure) { throw new IllegalStateException(failure); }
+            }
+        };
+        Object chat = session(context, exchange, tools, game, "Race game");
+        try {
+            Result result = send(chat, "Discard stale question"); result.await();
+            expect("clear during request rejects stale completion", result.error != null && result.reply == null);
+            expect("stale request does not resurrect display", display(context, game).length() == 0);
+        } finally { close(chat); }
+        Exchange reopenedExchange = new Exchange();
+        Fixture fresh = new Fixture(200, reply("Fresh", null));
+        reopenedExchange.fixtures.add(fresh);
+        Object reopened = session(context, reopenedExchange, new Tools(), game, "Race game");
+        try {
+            send(reopened, "Fresh").await();
+            expect("clear revision prevents stale model resurrection", fresh.body().getJSONArray("messages").length() == 2);
+        } finally { close(reopened); clearHistory(context, game); }
+    }
+
     public static int run(Context context) throws Exception {
         if (Looper.myLooper() == Looper.getMainLooper()) throw new AssertionError("Run checks off the main looper");
         passed = 0;
@@ -643,6 +885,7 @@ public final class AiEngineChecks {
         listenerType = Class.forName("com.phantom.ai.PhantomAiSession$Listener");
         factoryType = Class.forName("com.phantom.ai.PhantomAiClient$ConnectionFactory");
         clientType = Class.forName("com.phantom.ai.PhantomAiClient");
+        historyType = Class.forName("com.phantom.ai.PhantomAiHistory");
         SharedPreferences prefs = context.getSharedPreferences("phantom_ai_settings", Context.MODE_PRIVATE);
         Map<String, ?> original = new HashMap<>(prefs.getAll());
         try {
@@ -656,6 +899,9 @@ public final class AiEngineChecks {
             checkDeadlineAndClosedCallbacks(context);
             checkHistoryAndEndpoint(context);
             checkCredentialSnapshot(context);
+            checkPersistentHistory(context);
+            checkHistoryStorage(context);
+            checkClearDuringConversation(context);
             return passed;
         } finally {
             SharedPreferences.Editor restore = prefs.edit().clear();

@@ -5495,6 +5495,7 @@
     move-result-object v0
 
     invoke-static {v0}, Lcom/xj/winemu/sidebar/BhFrameGenWiring;->bind(Landroid/view/View;)V
+    invoke-static {v0}, Lcom/phantom/ai/PhantomAiGameMenu;->bind(Landroid/view/View;)V
 
     .line 2
     .line 3

@@ -8522,7 +8522,6 @@
 
     # ── BannerHub: tear down the in-game voice pill / call ──
     invoke-static {}, Lcom/xj/winemu/sidebar/BhVoiceOverlay;->detach()V
-    invoke-static {p0}, Lcom/phantom/ai/PhantomAiOverlay;->detach(Landroid/app/Activity;)V
 
     .line 1
     .line 2
@@ -8732,7 +8731,6 @@
 
     # ── BannerHub: attach in-game voice pill (no-op unless nickname claimed + activated) ──
     invoke-static {p0}, Lcom/xj/winemu/sidebar/BhVoiceOverlay;->attach(Landroid/app/Activity;)V
-    invoke-static {p0}, Lcom/phantom/ai/PhantomAiOverlay;->attach(Landroid/app/Activity;)V
 
     sget-object p0, Lcom/xj/winemu/external/PcInGameDelegateManager;->a:Lcom/xj/winemu/external/PcInGameDelegateManager;
 

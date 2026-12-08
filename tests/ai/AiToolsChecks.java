@@ -37,6 +37,8 @@ public final class AiToolsChecks {
     private static final String CANCEL = "com.phantom.ai.PhantomAiSession$Cancellation";
     private static final String APPROVAL = TOOLS + "$Approval";
     private static final String LOG_KEY = "pc_ls_enable_log_server";
+    private static final String HISTORY_QUESTION = "History fixture: DXVK launch problem";
+    private static final String HISTORY_REPLY = "History fixture: inspect the game's DXVK log.";
     private static int passed;
     private AiToolsChecks() { }
     private static void expect(String name, boolean value) { if (!value) throw new AssertionError(name); passed++; }
@@ -261,7 +263,7 @@ public final class AiToolsChecks {
         if (composer != null) composer.getLocationOnScreen(composerLocation);
         expect("composer stays inside viewport", composer != null && root != null && composer.getHeight() > 0
                 && composerLocation[1] + composer.getHeight() <= rootLocation[1] + root.getHeight());
-        if (root != null && root.getWidth() >= root.getHeight()) expect("landscape composer is visible", composer != null && composer.getHeight() > 0);
+        expect("assistant opens in landscape", root != null && root.getWidth() >= root.getHeight());
         int originalMessages = messageCount(activity);
         Button newChat = taggedButton(views, "ai.newChat");
         expect("new chat button available", newChat != null && newChat.isEnabled());
@@ -271,6 +273,7 @@ public final class AiToolsChecks {
         for (View view : resetViews) if ("ai.gameName".equals(view.getTag()) && expectedName != null && expectedName.equals(((TextView) view).getText().toString())) titleAfterReset = true;
         expect("new chat retains actual game title", titleAfterReset);
         expect("new chat still requires fresh consent", !((CheckBox) activity.findViewById(android.R.id.content).findViewWithTag("ai.consent")).isChecked());
+        expect("new chat contains no fabricated conversation", messageCount(activity) == 0 && savedDisplay(activity).length() == 0);
         originalMessages = messageCount(activity); views = resetViews;
         send.performClick(); expect("no consent cannot send or append", messageCount(activity) == originalMessages && !cancel.isEnabled());
         consent.setChecked(true); input.setText("  "); send.performClick();
@@ -295,10 +298,8 @@ public final class AiToolsChecks {
         View resetTitle = activity.findViewById(android.R.id.content).findViewWithTag("ai.gameName");
         expect("provider reset retains real game title", expectedName != null && expectedName.equals(((TextView) resetTitle).getText().toString()));
         expect("provider reset clears prior sharing consent", !((CheckBox) activity.findViewById(android.R.id.content).findViewWithTag("ai.consent")).isChecked());
-        checkOverlayNameResolver(activity, expectedName, expectedId);
-        Class<?> overlay = Class.forName("com.phantom.ai.PhantomAiOverlay");
-        expect("non Wine screen never receives overlay", activity.findViewById(android.R.id.content).findViewWithTag("com.phantom.ai.WineOverlay") == null);
-        overlay.getMethod("detach", Activity.class).invoke(null, activity); overlay.getMethod("detach", Activity.class).invoke(null, activity);
+        checkMenuNameResolver(activity, expectedName, expectedId);
+        expect("assistant screen has no floating entry", activity.findViewById(android.R.id.content).findViewWithTag("com.phantom.ai.WineOverlay") == null);
         return passed - start;
     }
 
@@ -311,24 +312,84 @@ public final class AiToolsChecks {
         return passed - start;
     }
 
+    /** Main thread, before finishing this Activity and launching a NEW instance with the same game extras. */
+    public static int exerciseHistoryPrepare(Activity activity) throws Exception {
+        int start = passed;
+        ((Button) activity.findViewById(android.R.id.content).findViewWithTag("ai.newChat")).performClick();
+        expect("history fixture begins empty", savedDisplay(activity).length() == 0 && messageCount(activity) == 0);
+        Method add = activity.getClass().getDeclaredMethod("addMessage", String.class, String.class); add.setAccessible(true);
+        add.invoke(activity, "You", HISTORY_QUESTION);
+        activity.getClass().getMethod("onReply", String.class).invoke(activity, HISTORY_REPLY + " api_key=fixture-ui-secret");
+        expect("actual display callbacks append both rows", messageCount(activity) == 2 && savedDisplay(activity).length() == 2);
+        expect("UI and stored history redact credentials", !savedDisplay(activity).toString().contains("fixture-ui-secret")
+                && !visibleMessageText(activity).contains("fixture-ui-secret"));
+        return passed - start;
+    }
+
+    /** Main thread after finish/relaunch, NOT Activity.recreate(); verifies disk restore then explicitly clears via New chat. */
+    public static int exerciseHistoryRestored(Activity activity) throws Exception {
+        int start = passed;
+        String visible = visibleMessageText(activity);
+        expect("reopened activity restores user and assistant text", messageCount(activity) == 2
+                && visible.contains(HISTORY_QUESTION) && visible.contains(HISTORY_REPLY));
+        expect("reopening neither duplicates rows nor restores secrets", savedDisplay(activity).length() == 2 && !visible.contains("fixture-ui-secret"));
+        CheckBox sharing = (CheckBox) activity.findViewById(android.R.id.content).findViewWithTag("ai.consent");
+        expect("reopened transcript does not grant data sharing", !sharing.isChecked());
+        sharing.setChecked(true);
+        Method approval = activity.getClass().getDeclaredMethod("approval"); approval.setAccessible(true);
+        Object previousApproval = approval.invoke(activity);
+        Method reset = activity.getClass().getDeclaredMethod("resetProviderSession"); reset.setAccessible(true); reset.invoke(activity);
+        expect("provider reset keeps transcript without duplicating storage", visible.equals(visibleMessageText(activity))
+                && savedDisplay(activity).length() == 2 && !sharing.isChecked());
+        Class.forName(APPROVAL).getMethod("completed", boolean.class, String.class).invoke(previousApproval, true, "Stale provider result");
+        expect("closed provider cannot append late settings results", visible.equals(visibleMessageText(activity)) && savedDisplay(activity).length() == 2);
+        Object beforeClear = approval.invoke(activity);
+        ((Button) activity.findViewById(android.R.id.content).findViewWithTag("ai.newChat")).performClick();
+        expect("explicit New chat clears visible and saved messages", messageCount(activity) == 0 && savedDisplay(activity).length() == 0);
+        Class.forName(APPROVAL).getMethod("completed", boolean.class, String.class).invoke(beforeClear, true, "Stale cleared result");
+        expect("cleared conversation cannot be revived by old approval callbacks", messageCount(activity) == 0 && savedDisplay(activity).length() == 0);
+        return passed - start;
+    }
+
+    /** Main thread after a SECOND finish/relaunch; leaves no persistent history fixture behind. */
+    public static int exerciseHistoryCleared(Activity activity) throws Exception {
+        int start = passed;
+        expect("deleted conversation cannot return after reopen", messageCount(activity) == 0 && savedDisplay(activity).length() == 0
+                && !visibleMessageText(activity).contains(HISTORY_QUESTION));
+        expect("empty reopened chat requires new consent", !((CheckBox) activity.findViewById(android.R.id.content).findViewWithTag("ai.consent")).isChecked());
+        return passed - start;
+    }
+
+    private static JSONArray savedDisplay(Activity activity) throws Exception {
+        return (JSONArray) Class.forName("com.phantom.ai.PhantomAiHistory").getMethod("loadDisplay", Context.class, String.class)
+                .invoke(null, activity, activity.getIntent().getStringExtra("com.phantom.ai.GAME_ID"));
+    }
+
+    private static String visibleMessageText(Activity activity) {
+        StringBuilder result = new StringBuilder();
+        for (View view : descendants(activity.findViewById(android.R.id.content)))
+            if (view instanceof TextView && "ai.message.body".equals(view.getTag())) result.append(((TextView) view).getText()).append('\n');
+        return result.toString();
+    }
+
     private static Button taggedButton(List<View> views, String tag) {
         for (View view : views) if (view instanceof Button && tag.equals(view.getTag())) return (Button) view;
         return null;
     }
 
-    private static void checkOverlayNameResolver(Activity activity, String expectedName, String expectedId) throws Exception {
-        Class<?> overlay = Class.forName("com.phantom.ai.PhantomAiOverlay");
-        Method resolve = overlay.getDeclaredMethod("resolve", Activity.class); resolve.setAccessible(true);
+    private static void checkMenuNameResolver(Activity activity, String expectedName, String expectedId) throws Exception {
+        Class<?> entry = Class.forName("com.phantom.ai.PhantomAiGameMenu");
+        Method resolve = entry.getDeclaredMethod("resolve", Activity.class); resolve.setAccessible(true);
         String savedId = activity.getIntent().getStringExtra("gameId");
         String savedName = activity.getIntent().getStringExtra("gameName");
         activity.getIntent().putExtra("gameId", expectedId); activity.getIntent().putExtra("gameName", expectedName);
         try {
             Object game = resolve.invoke(null, activity);
-            expect("overlay resolver uses actual game id", game != null && expectedId.equals(readGameField(game, "id")));
-            expect("overlay resolver preserves actual Unicode title", game != null && expectedName != null && expectedName.equals(readGameField(game, "name")));
+            expect("menu resolver uses actual game id", game != null && expectedId.equals(readGameField(game, "id")));
+            expect("menu resolver preserves actual Unicode title", game != null && expectedName != null && expectedName.equals(readGameField(game, "name")));
             activity.getIntent().removeExtra("gameName");
             Object missing = resolve.invoke(null, activity);
-            expect("missing overlay title never substitutes id", missing != null && readGameField(missing, "name") == null);
+            expect("missing menu title never substitutes id", missing != null && readGameField(missing, "name") == null);
         } finally {
             if (savedId == null) activity.getIntent().removeExtra("gameId"); else activity.getIntent().putExtra("gameId", savedId);
             if (savedName == null) activity.getIntent().removeExtra("gameName"); else activity.getIntent().putExtra("gameName", savedName);
@@ -357,7 +418,8 @@ public final class AiToolsChecks {
             onMain(() -> {
                 boolean localSaved = false;
                 for (View view : descendants(activity.findViewById(android.R.id.content)))
-                    if (view instanceof TextView && ((TextView) view).getText().toString().contains("Settings saved")) localSaved = true;
+                    if (view instanceof TextView && ("Settings saved".contentEquals(((TextView) view).getText())
+                            || "Сохранено".contentEquals(((TextView) view).getText()))) localSaved = true;
                 expect("local write success visible without provider response", localSaved);
             });
             prefs.edit().putBoolean(LOG_KEY, false).commit();
@@ -411,7 +473,8 @@ public final class AiToolsChecks {
                         if (text.contains(LOG_KEY) && text.contains("− false") && text.contains("+ true")) diff = true;
                     }
                 expect("real review shows exact old/new values", diff);
-                expect("real confirmation is separate from model text", "Confirm these changes".contentEquals(dialog[0].getButton(AlertDialog.BUTTON_POSITIVE).getText()));
+                String confirmation = dialog[0].getButton(AlertDialog.BUTTON_POSITIVE).getText().toString();
+                expect("real confirmation is separate from model text", "Confirm these changes".equals(confirmation) || "Подтвердить эти изменения".equals(confirmation));
                 if (!cancelRequest) dialog[0].getButton(approve ? AlertDialog.BUTTON_POSITIVE : AlertDialog.BUTTON_NEGATIVE).performClick();
             });
             if (cancelRequest) {

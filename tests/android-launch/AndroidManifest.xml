@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="Phantom launch regression" android:debuggable="true">
         <activity android:name="com.phantom.launchtest.AndroidLaunchInstrumentation$FixtureActivity" android:exported="false" />
-        <activity android:name="com.phantom.ai.PhantomAiActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity android:name="com.phantom.ai.PhantomAiActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Material.NoActionBar" />
     </application>
     <instrumentation android:name="com.phantom.launchtest.AndroidLaunchInstrumentation" android:targetPackage="com.phantom.launchtest" />
 </manifest>

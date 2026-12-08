@@ -70,9 +70,11 @@ jobs:
           names = ('AppLauncher', 'LauncherConfig', 'LauncherGameInfo', 'GameStartupParams',
                    'StarterGame', 'MobileGameV4Activity', 'OtherAppLaunchStrategy',
                    'HidLaunchStrategy', 'MobilePlayLaunchStrategy', 'LauncherHelper',
-                   'LaunchResult', 'LaunchStrategy')
+                   'LaunchResult', 'LaunchStrategy', 'MobileManageVM', 'GameLibraryTable',
+                   'MobileAppEntity')
           markers = ('Landroid/content/pm/PackageManager;->getLaunchIntentForPackage(',
-                     '->llImportMobileGame:', '0x7f0a0746')
+                     '->llImportMobileGame:', '0x7f0a0746',
+                     'Lcom/xj/common/data/model/MobileAppEntity;->getPackageName()')
           selected = []
           for path in root.glob('smali*/com/xj/**/*.smali'):
               stem = path.stem.split('$', 1)[0]

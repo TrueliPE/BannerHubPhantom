@@ -143,8 +143,8 @@ public final class PhantomAiActivity extends Activity implements PhantomAiSessio
                 .setPositiveButton("Save", null).setNegativeButton("Cancel", (d, w) -> key.setText(""))
                 .setNeutralButton("Delete saved key", null).create();
         settingsDialog.setOnDismissListener(d -> key.setText(""));
+        settingsDialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         settingsDialog.setOnShowListener(d -> {
-            settingsDialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             settingsDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
                 try {
                     session.cancel(); dismissReview();
@@ -211,7 +211,8 @@ public final class PhantomAiActivity extends Activity implements PhantomAiSessio
                         answer.countDown();
                     }).setNegativeButton("Reject", (d, w) -> answer.countDown()).create();
             reviewDialog.setOnDismissListener(d -> answer.countDown()); reviewDialog.setCanceledOnTouchOutside(false);
-            reviewDialog.show(); reviewDialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            reviewDialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            reviewDialog.show();
             ownedDialog[0] = reviewDialog;
         });
         try {

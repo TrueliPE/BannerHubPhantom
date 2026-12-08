@@ -149,6 +149,11 @@ jobs:
           assert app.attrib[android + 'name'] == 'com.xj.app.App'
           assert app.attrib[android + 'label'] == '@string/app_name'
           assert app.attrib[android + 'debuggable'] == 'true'
+          assert app.attrib[android + 'icon'] == '@drawable/phantom_logo'
+          assert app.attrib[android + 'allowBackup'] == 'false'
+          assistant = next(item for item in app.findall('activity')
+                           if item.attrib.get(android + 'name') == 'com.phantom.ai.PhantomAiActivity')
+          assert assistant.attrib[android + 'exported'] == 'false'
           for provider in app.findall('provider'):
               assert provider.attrib[android + 'authorities'].startswith('com.phantom.bannerhub')
           for path in Path('apktool_out/res').glob('values*/strings.xml'):
@@ -623,6 +628,32 @@ jobs:
           print("\nPC Audio Settings patches applied successfully.")
           PYEOF
 
+      - name: Add per-game Phantom AI entry
+        run: |
+          python3 << 'PY'
+          from pathlib import Path
+          path = Path('apktool_out/smali_classes10/com/xj/landscape/launcher/ui/gamedetail/GameDetailSettingMenu.smali')
+          text = path.read_text()
+          anchor = '    :bh_aud_search_done\n\n    invoke-interface {v1, v10, v9}, Ljava/util/List;->add(ILjava/lang/Object;)V\n'
+          assert text.count(anchor) == 1, 'Per-game options anchor changed'
+          block = '''
+              new-instance v9, Lcom/xj/common/view/popup/Option;
+              const-string v10, "Phantom AI"
+              const/4 v11, 0x0
+              const/4 v12, 0x0
+              const/4 v13, 0x0
+              const/4 v14, 0x0
+              new-instance v15, Lcom/phantom/ai/PhantomAiMenuAction;
+              invoke-direct {v15, v4, v3}, Lcom/phantom/ai/PhantomAiMenuAction;-><init>(Lcom/xj/landscape/launcher/ui/gamedetail/GameDetailSettingMenu;Lcom/xj/common/service/bean/GameDetailEntity;)V
+              const/16 v16, 0x1e
+              const/16 v17, 0x0
+              invoke-direct/range {v9 .. v17}, Lcom/xj/common/view/popup/Option;-><init>(Ljava/lang/String;ZIIILkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+              const/4 v10, 0x0
+              invoke-interface {v1, v10, v9}, Ljava/util/List;->add(ILjava/lang/Object;)V
+          '''
+          path.write_text(text.replace(anchor, anchor + block, 1))
+          PY
+
       # libevshim.so removed: the LD_PRELOAD'd keepalive shim's in-memory
       # winebus patcher corrupted box64's dynarec (every x86-64/box64 launch
       # CPU-spun ~60s then the wine process died — v3.7.0 regression).
@@ -1083,6 +1114,8 @@ jobs:
                   assert digest(base, name) == digest(built, name), f'Native/asset bytes changed: {name}'
               assert digest(base, 'classes12.dex') == digest(built, 'classes12.dex')
               assert 'classes18.dex' in built.namelist()
+              logo = 'res/drawable-nodpi/phantom_logo.jpg'
+              assert built.read(logo) == open('patches/' + logo, 'rb').read(), 'Phantom logo changed'
           print(f'All {len(original)} native library/asset entries and classes12.dex preserved byte-for-byte; extension dex present.')
           PYEOF
           sha256sum "$APK_NAME" > "$APK_NAME.sha256"
@@ -1125,5 +1158,6 @@ jobs:
             android-launch-results/activity.txt
             android-launch-results/launched-settings.png
             android-launch-results/mali-controls.png
+            android-launch-results/ai-assistant.png
           if-no-files-found: warn
           retention-days: 14

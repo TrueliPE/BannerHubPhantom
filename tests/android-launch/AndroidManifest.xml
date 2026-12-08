@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.phantom.launchtest">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="Phantom launch regression" android:debuggable="true">
         <activity android:name="com.phantom.launchtest.AndroidLaunchInstrumentation$FixtureActivity" android:exported="false" />
+        <activity android:name="com.phantom.ai.PhantomAiActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
     </application>
     <instrumentation android:name="com.phantom.launchtest.AndroidLaunchInstrumentation" android:targetPackage="com.phantom.launchtest" />
 </manifest>

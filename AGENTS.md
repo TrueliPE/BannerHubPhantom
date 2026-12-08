@@ -62,6 +62,13 @@ Upstream: <https://github.com/The412Banner/BannerHub>. Это репозитор
 - `extension/BhVoiceOverlay.java` показывает существующий attach/detach-паттерн. `smali_classes16/.../sidebar/BhTaskManagerFragment.smali` — Wine-процессы/файлы, не picker Android-приложений.
 - Android mapping overlay — отдельные базовые services из manifest (`com.xj.mapping.*`), не Wine sidebar. Новый ИИ вызывать из реального lifecycle/UI, не смешивая эти поверхности.
 
+## Встроенный ИИ и оформление
+
+- `extension/PhantomAiSettings.java`, `PhantomAiClient.java`, `PhantomAiSession.java`: пакет `com.phantom.ai`, OpenAI-совместимый HTTPS API, URL/модель, ключ с AES-GCM в Android Keystore, ограниченный контекст и отмена запросов. Backup приложения отключён; ключ не включать в игровые экспорты и логи.
+- `extension/PhantomAiActivity.java`, `PhantomAiTools.java`, `PhantomAiOverlay.java`: вход «Phantom AI» первым пунктом меню игры и кнопка в Wine-оверлее. Инструменты читают характеристики, игровые настройки и ограниченные фрагменты логов; запись разрешённых настроек требует подтверждения конкретных правок пользователем. Контейнер читается без переключения; произвольные команды и файлы не редактируются.
+- `tests/ai/` исполняются только в Actions через существующий Android harness: транспортные ошибки, ключи, Tool Calling, изоляция игр, отмена, реальные кнопки подтверждения/отклонения. `ai-assistant.png` — снимок реальной Activity в изолированном harness; проверка живого провайдера и ARM-игры остаётся отдельной проверкой устройства.
+- `patches/res/drawable-nodpi/phantom_logo.jpg`: предоставленный пользователем логотип и иконка приложения; исходный JPEG сохраняется без перекодирования.
+
 ## Облачная сборка и проверки
 
 На этой машине перед сетевыми командами:

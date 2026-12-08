@@ -62,6 +62,38 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
                     field.set(null, application);
                 }
             }
+            int aiPassed = 0;
+            for (String check : new String[] {"AiEngineChecks", "AiToolsChecks"}) {
+                aiPassed += (Integer) Class.forName("com.phantom.ai." + check)
+                        .getMethod("run", Context.class).invoke(null, context);
+            }
+            Activity aiActivity = startActivitySync(new Intent()
+                    .setClassName(context, "com.phantom.ai.PhantomAiActivity")
+                    .putExtra("com.phantom.ai.GAME_ID", "ai_regression")
+                    .putExtra("com.phantom.ai.GAME_NAME", "Regression game")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            final int[] uiChecks = new int[1];
+            final Throwable[] aiUiError = new Throwable[1];
+            runOnMainSync(() -> {
+                try {
+                    uiChecks[0] = (Integer) Class.forName("com.phantom.ai.AiToolsChecks")
+                            .getMethod("exerciseUi", Activity.class).invoke(null, aiActivity);
+                } catch (Throwable error) { aiUiError[0] = error; }
+            });
+            if (aiUiError[0] != null) throw new AssertionError("Assistant UI", aiUiError[0]);
+            aiPassed += uiChecks[0];
+            aiPassed += (Integer) Class.forName("com.phantom.ai.AiToolsChecks")
+                    .getMethod("exerciseApproval", Activity.class).invoke(null, aiActivity);
+            waitForIdleSync();
+            getUiAutomation().waitForIdle(1000, 10000);
+            android.graphics.Bitmap aiScreenshot = getUiAutomation().takeScreenshot();
+            if (aiScreenshot == null) throw new AssertionError("Missing assistant screenshot");
+            try (java.io.FileOutputStream file = new java.io.FileOutputStream(
+                    new java.io.File(context.getCacheDir(), "ai-assistant.png"))) {
+                if (!aiScreenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, file))
+                    throw new AssertionError("Assistant screenshot encoding");
+            } finally { aiScreenshot.recycle(); }
+            runOnMainSync(aiActivity::finish);
             int maliPassed = 0;
             for (String check : new String[] {"MaliRuntimeChecks", "MaliSettingsChecks"}) {
                 maliPassed += (Integer) Class.forName("com.phantom.mali." + check)
@@ -199,7 +231,8 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
             });
             activity.finish();
             output.putString("stream", "PHANTOM_LAUNCH_TESTS_OK: " + passed + " assertions\n"
-                    + "PHANTOM_MALI_TESTS_OK: " + maliPassed + " assertions\n");
+                    + "PHANTOM_MALI_TESTS_OK: " + maliPassed + " assertions\n"
+                    + "PHANTOM_AI_TESTS_OK: " + aiPassed + " assertions\n");
             finish(Activity.RESULT_OK, output);
         } catch (Throwable error) {
             output.putString("stream", android.util.Log.getStackTraceString(error));

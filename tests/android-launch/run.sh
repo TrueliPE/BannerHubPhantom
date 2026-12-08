@@ -7,7 +7,7 @@ ANDROID_JAR=$(find "$ANDROID_SDK_ROOT/platforms" -name android.jar | sort -V | t
 BUILD_TOOLS=$(find "$ANDROID_SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
 
 # Compile only the instrumentation; execute unchanged DEX from the just-built APK.
-javac -source 8 -target 8 -cp "$ANDROID_JAR" -d "$WORK/classes" tests/android-launch/AndroidLaunchInstrumentation.java tests/mali/*.java
+javac -source 8 -target 8 -cp "$ANDROID_JAR" -d "$WORK/classes" tests/android-launch/AndroidLaunchInstrumentation.java tests/mali/*.java tests/ai/*.java
 "$BUILD_TOOLS/d8" --min-api 26 --lib "$ANDROID_JAR" --output "$WORK/dex" $(find "$WORK/classes" -name '*.class')
 mv "$WORK/dex/classes.dex" "$WORK/dex/classes19.dex"
 unzip -q "$APK" 'classes*.dex' -d "$WORK/dex"
@@ -29,6 +29,8 @@ adb shell am instrument -w -r com.phantom.launchtest/com.phantom.launchtest.Andr
 grep -F 'PHANTOM_LAUNCH_TESTS_OK:' "$WORK/instrumentation.txt"
 grep -F 'PHANTOM_MALI_TESTS_OK:' "$WORK/instrumentation.txt"
 adb exec-out run-as com.phantom.launchtest cat cache/mali-controls.png > "$WORK/mali-controls.png"
+grep -F 'PHANTOM_AI_TESTS_OK:' "$WORK/instrumentation.txt"
+adb exec-out run-as com.phantom.launchtest cat cache/ai-assistant.png > "$WORK/ai-assistant.png"
 adb shell dumpsys activity activities > "$WORK/activity.txt"
 grep -E 'mResumedActivity:.*com.android.settings' "$WORK/activity.txt"
 # A resumed Activity can precede its first frame; wait for accessibility idle and content.

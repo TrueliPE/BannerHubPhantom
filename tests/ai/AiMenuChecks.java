@@ -20,6 +20,10 @@ public final class AiMenuChecks {
         Intent launched;
         int launches;
         MenuActivity(Context base) { attachBaseContext(base); }
+        @Override public Object getSystemService(String name) {
+            return Context.WINDOW_SERVICE.equals(name)
+                    ? getBaseContext().getSystemService(name) : super.getSystemService(name);
+        }
         @Override public void startActivity(Intent intent) { launched = intent; launches++; }
     }
 

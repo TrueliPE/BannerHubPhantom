@@ -42,12 +42,12 @@ Upstream: <https://github.com/The412Banner/BannerHub>. Это репозитор
 
 ## Добавленные Android-приложения
 
-- В manifest уже есть `QUERY_ALL_PACKAGES` и `<queries>` с `MAIN`/`VIEW`; отсутствие package visibility пока не установлено как причина бага.
-- Ресурс импорта: `llImportMobileGame` (`0x7f0a0746`), подпись `llauncher_home_add_mobile_game`. Реализация picker/add/persist не включена в checked-in патчи.
-- Базовые классы для целевого облачного изучения: `com.xj.landscape.launcher.ui.mobilegame.MobileGameV4Activity`, `com.xj.game.ui.game_library.GameLibraryActivity`, `com.xj.landscape.launcher.launcher.AppLauncher`, `launcher.strategy.OtherAppLaunchStrategy`, `HidLaunchStrategy`, `MobilePlayLaunchStrategy` и модель/DAO `StarterGame`.
-- Checked-in граница: `patches/smali_classes11/com/xj/landscape/launcher/ui/main/LandscapeLauncherMainActivity.smali`, `J2(...)` → `AppLauncher.k(LauncherConfig)`. Этот конкретный caller использует тип 12, а не доказывает путь запуска Android-пакетов.
-- `extension/BhGameConfigsActivity.java` читает `ux_db` / `StarterGame` (`gameId`, `gameName`, `filePath`, fallback по `id`); это не writer Android-packageName/componentName. Не переносить сюда схему `db_game_library.db` из отчётов 6.x.
-- По отчёту, launch type 1001 ведёт к `OtherAppLaunchStrategy`. Причину сбоя устанавливать по актуальному base-коду: сохранённый package/component → dispatch → launcher Intent → `startActivity` и обработка ошибок. До такого изучения не объявлять баг исправленным.
+- В manifest уже есть `QUERY_ALL_PACKAGES` и `<queries>` с `MAIN`/`VIEW`; дополнительные разрешения для этого фикса не требуются.
+- Импорт: `MobileGameV4Activity.b2(...)` → `MobileManageVM.t(...)` / `s(...)` и `addOrRemove` → `GameLibraryDao`. Сохраняются `GameLibraryTable.packageName`, launch type **1502** (`0x5de`), JSON `GameDetailEntity` с пакетом и `GameType.MOBILE_INSTALL_APP`; локальный ID имеет префикс `mobile_install_`. Это не таблица `StarterGame` для PC-игр.
+- Первопричина: базовый `AppLauncher` направлял тип 1502 в `MobilePlayLaunchStrategy`, которая возвращала Failure при пустом ID контроллера до запуска Android-пакета.
+- Исправление: workflow точечно переключает только тип 1502 на `patches/smali/com/xj/landscape/launcher/launcher/strategy/InstalledAppLaunchStrategy.smali`. Она открывает сохранённый `LauncherConfig.j()` через PackageManager и сохраняет уведомление `SendStartGameEvent` после успешного запуска. Переимпорт и миграция записей не нужны; другие launch types сохраняют свои стратегии.
+- Общий `AppLauncher.v(Context,String)` делегирует тому же launcher: проверка null/пустого пакета, `getLaunchIntentForPackage`, `FLAG_ACTIVITY_NEW_TASK`, Failure для отсутствующей Activity, `ActivityNotFoundException` и `SecurityException`. При ошибке импортированной игры выводятся Toast и запись `PhantomAndroidLauncher` в logcat; переключение режимов контроллера не требуется.
+- `tests/android-launch/` запускается только в Actions: реальный DEX собранного APK проверяется в Android 29 emulator в изолированном Java-only test APK без native GameHub Application. Покрытие: сохранённый тип 1502 без контроллера, Activity/Application context, null/пустой/удалённый пакет, пакет без launcher, ошибка между resolve/start и SecurityException; результат и снимок реально открытых Settings сохраняются в артефакте. Полный UI импорта и реальный ARM/Mali-телефон требуют отдельной проверки на устройстве.
 
 ## Игровой sidebar и оверлей
 

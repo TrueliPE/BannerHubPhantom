@@ -59,45 +59,6 @@ jobs:
           echo "Decompiling: $APK"
           java -jar $HOME/bin/apktool.jar d "$APK" -o apktool_out -f
 
-      - name: Export Android launcher inspection sources
-        run: |
-          python3 << 'PYEOF'
-          from pathlib import Path
-          import shutil
-
-          root = Path('apktool_out')
-          output = Path('android-launch-inspection')
-          names = ('AppLauncher', 'LauncherConfig', 'LauncherGameInfo', 'GameStartupParams',
-                   'StarterGame', 'MobileGameV4Activity', 'OtherAppLaunchStrategy',
-                   'HidLaunchStrategy', 'MobilePlayLaunchStrategy', 'LauncherHelper',
-                   'LaunchResult', 'LaunchStrategy', 'MobileManageVM', 'GameLibraryTable',
-                   'MobileAppEntity')
-          markers = ('Landroid/content/pm/PackageManager;->getLaunchIntentForPackage(',
-                     '->llImportMobileGame:', '0x7f0a0746',
-                     'Lcom/xj/common/data/model/MobileAppEntity;->getPackageName()')
-          selected = []
-          for path in root.glob('smali*/com/xj/**/*.smali'):
-              stem = path.stem.split('$', 1)[0]
-              if stem not in names and not any(marker in path.read_text(encoding='utf-8') for marker in markers):
-                  continue
-              relative = path.relative_to(root)
-              destination = output / relative
-              destination.parent.mkdir(parents=True, exist_ok=True)
-              shutil.copyfile(path, destination)
-              selected.append(str(relative))
-          assert selected, 'No Android launcher sources found'
-          (output / 'sources.txt').write_text('\n'.join(sorted(selected)) + '\n', encoding='utf-8')
-          print(f'Exported {len(selected)} targeted launcher source files.')
-          PYEOF
-
-      - name: Upload Android launcher inspection sources
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-launch-inspection
-          path: android-launch-inspection/
-          retention-days: 2
-          if-no-files-found: error
-
       - name: Remove uncompilable apktool artifacts
         run: |
           rm -f apktool_out/res/values/raws.xml
@@ -117,6 +78,33 @@ jobs:
           else
             echo "No patches to apply."
           fi
+
+      - name: Fix installed Android app launch dispatch
+        run: |
+          python3 << 'PYEOF'
+          from pathlib import Path
+          import re
+
+          path = Path('apktool_out/smali/com/xj/landscape/launcher/launcher/AppLauncher.smali')
+          text = path.read_text(encoding='utf-8')
+          anchor = ('    .line 230\n'
+                    '    invoke-interface {v0, v1, v4}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;')
+          assert text.count(anchor) == 1, 'Installed-app registry anchor changed'
+          text = text.replace(anchor,
+              '    const-class v4, Lcom/xj/landscape/launcher/launcher/strategy/InstalledAppLaunchStrategy;\n' + anchor, 1)
+          signature = '.method public final v(Landroid/content/Context;Ljava/lang/String;)Lcom/xj/launch/strategy/api/LaunchResult;'
+          replacement = signature + '''
+              .locals 0
+              invoke-static {p1, p2}, Lcom/xj/landscape/launcher/launcher/strategy/InstalledAppLaunchStrategy;->launch(Landroid/content/Context;Ljava/lang/String;)Lcom/xj/launch/strategy/api/LaunchResult;
+              move-result-object p0
+              return-object p0
+          .end method'''
+          text, count = re.subn(re.escape(signature) + r'.*?^\.end method', replacement, text,
+                                flags=re.DOTALL | re.MULTILINE)
+          assert count == 1, 'Package launch API anchor changed'
+          path.write_text(text, encoding='utf-8')
+          print('Installed-app type 1502 now launches its saved package without controller gating.')
+          PYEOF
 
       - name: Apply and validate Phantom branding
         run: |
@@ -1080,4 +1068,32 @@ jobs:
             apk-badging.txt
           if-no-files-found: error
           compression-level: 0
+          retention-days: 14
+
+      - name: Enable KVM for Android launch regression
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Exercise installed app launches on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86_64
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tests/android-launch/run.sh "$APK_NAME"
+
+      - name: Upload Android launch regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-launch-regression-${{ github.run_number }}
+          path: |
+            android-launch-results/instrumentation.txt
+            android-launch-results/activity.txt
+            android-launch-results/launched-settings.png
+          if-no-files-found: warn
           retention-days: 14

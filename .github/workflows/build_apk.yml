@@ -7,7 +7,7 @@ on:
       - '.github/workflows/build_apk.yml'
       - 'patches/**'
       - 'extension/**'
-      - 'tests/android-launch/**'
+      - 'tests/**'
   workflow_dispatch:
 
 permissions:

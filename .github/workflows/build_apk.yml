@@ -126,7 +126,12 @@ jobs:
               return-void
               :phantom_other_launch_type
           ''', 1)
-          path.write_text(text)
+          # classes6 is at its reference limit; retain the class name in a spare DEX.
+          target = Path('apktool_out/smali_classes17') / path.relative_to('apktool_out/smali_classes6')
+          target.parent.mkdir(parents=True, exist_ok=True)
+          assert not target.exists(), 'Home launch helper already exists in destination DEX'
+          target.write_text(text)
+          path.unlink()
           print('Home type 1502 uses its saved package before server startup and HID checks.')
           PY
 

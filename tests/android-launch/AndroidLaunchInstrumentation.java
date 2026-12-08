@@ -53,6 +53,40 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
         Bundle output = new Bundle();
         try {
             Context context = getTargetContext();
+            // Initialize only utilcode's application reference; native GameHub startup is excluded.
+            RecordingApplication application = new RecordingApplication(context);
+            Class<?> utils = Class.forName("com.blankj.utilcode.util.Utils");
+            for (Field field : utils.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) && field.getType() == Application.class) {
+                    field.setAccessible(true);
+                    field.set(null, application);
+                }
+            }
+            int maliPassed = 0;
+            for (String check : new String[] {"MaliRuntimeChecks", "MaliSettingsChecks"}) {
+                maliPassed += (Integer) Class.forName("com.phantom.mali." + check)
+                        .getMethod("run", Context.class).invoke(null, context);
+            }
+            Activity maliActivity = startActivitySync(new Intent(context, FixtureActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            final Throwable[] fixtureError = new Throwable[1];
+            runOnMainSync(() -> {
+                try {
+                    Class.forName("com.phantom.mali.MaliSettingsChecks")
+                            .getMethod("showFixture", Activity.class).invoke(null, maliActivity);
+                } catch (Throwable error) { fixtureError[0] = error; }
+            });
+            if (fixtureError[0] != null) throw new AssertionError("Mali controls fixture", fixtureError[0]);
+            waitForIdleSync();
+            getUiAutomation().waitForIdle(1000, 10000);
+            android.graphics.Bitmap screenshot = getUiAutomation().takeScreenshot();
+            if (screenshot == null) throw new AssertionError("Missing Mali controls screenshot");
+            try (java.io.FileOutputStream file = new java.io.FileOutputStream(
+                    new java.io.File(context.getCacheDir(), "mali-controls.png"))) {
+                if (!screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, file))
+                    throw new AssertionError("Mali screenshot encoding");
+            } finally { screenshot.recycle(); }
+            runOnMainSync(maliActivity::finish);
             Class<?> strategy = Class.forName(STRATEGY);
             launch = strategy.getMethod("launch", Context.class, String.class);
             result("null package", launch(context, null), "Failure");
@@ -94,15 +128,6 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             result("activity context launch", publicLaunch.invoke(launcher, activity, "com.android.settings"), "Success");
 
-            // Initialize only utilcode's application reference; native GameHub startup is excluded.
-            RecordingApplication application = new RecordingApplication(context);
-            Class<?> utils = Class.forName("com.blankj.utilcode.util.Utils");
-            for (Field field : utils.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) && field.getType() == Application.class) {
-                    field.setAccessible(true);
-                    field.set(null, application);
-                }
-            }
             Class<?> paramsClass = Class.forName("com.xj.common.service.bean.GameStartupParams");
             Class<?> configClass = Class.forName("com.xj.launch.strategy.api.LauncherConfig");
             Constructor<?> constructor = null;
@@ -173,7 +198,8 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
                 catch (Exception error) { throw new RuntimeException(error); }
             });
             activity.finish();
-            output.putString("stream", "PHANTOM_LAUNCH_TESTS_OK: " + passed + " assertions\n");
+            output.putString("stream", "PHANTOM_LAUNCH_TESTS_OK: " + passed + " assertions\n"
+                    + "PHANTOM_MALI_TESTS_OK: " + maliPassed + " assertions\n");
             finish(Activity.RESULT_OK, output);
         } catch (Throwable error) {
             output.putString("stream", android.util.Log.getStackTraceString(error));

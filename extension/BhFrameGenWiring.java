@@ -2,6 +2,11 @@ package com.xj.winemu.sidebar;
 
 import android.content.Context;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import com.phantom.mali.PhantomMaliComponents;
+import com.phantom.mali.PhantomMaliGpu;
 
 import java.lang.reflect.Method;
 
@@ -38,6 +43,42 @@ public class BhFrameGenWiring {
         final View gearButton = viewById(root, "btn_frame_gen_settings");
         final View switchView = viewById(root, "switch_frame_gen");
 
+        final boolean mali = PhantomMaliGpu.isMali(ctx);
+        View explanation = root.findViewWithTag("phantom_mali_framegen_explanation");
+        if (mali && explanation == null) {
+            View row = viewById(root, "frame_gen_container");
+            if (row != null && row.getParent() instanceof ViewGroup) {
+                ViewGroup parent = (ViewGroup) row.getParent();
+                TextView text = new TextView(ctx);
+                text.setTag("phantom_mali_framegen_explanation");
+                text.setText(PhantomMaliComponents.FRAMEGEN_EXPLANATION);
+                text.setTextColor(0xffaaaaaa);
+                text.setTextSize(12);
+                parent.addView(text, parent.indexOfChild(row) + 1,
+                        new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT));
+                explanation = text;
+            }
+        }
+        if (explanation != null) explanation.setVisibility(mali ? View.VISIBLE : View.GONE);
+        if (switchView != null) {
+            switchView.setEnabled(!mali);
+            switchView.setAlpha(mali ? 0.45f : 1f);
+            switchView.setContentDescription(mali
+                    ? PhantomMaliComponents.FRAMEGEN_EXPLANATION : null);
+        }
+        if (mali) {
+            if (switchView != null) {
+                invokeSetSwitch(switchView, false);
+                switchView.setOnClickListener(null);
+            }
+            if (gearButton != null) {
+                gearButton.setVisibility(View.GONE);
+                gearButton.setOnClickListener(null);
+            }
+            BhFrameGenWriter.writeEnabled(BhFrameGenWriter.resolveControlPath(ctx), false);
+            return;
+        }
         if (switchView != null) {
             BhFrameGenSettings settings = BhFrameGenSettings.load(ctx);
 
@@ -52,6 +93,10 @@ public class BhFrameGenWiring {
 
             // Click handler — toggle state and update gear visibility
             switchView.setOnClickListener(v -> {
+                if (PhantomMaliGpu.isMali(ctx)) {
+                    bind(root);
+                    return;
+                }
                 BhFrameGenSettings s = BhFrameGenSettings.load(ctx);
                 boolean newState = !s.enabled;
                 s.enabled = newState;

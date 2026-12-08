@@ -3,6 +3,8 @@ package com.xj.winemu.sidebar;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.phantom.mali.PhantomMaliGpu;
+
 /**
  * Global AI Frame Generation settings, persisted in SharedPreferences "bh_framegen".
  *
@@ -45,7 +47,8 @@ public class BhFrameGenSettings {
     public static BhFrameGenSettings load(Context ctx) {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         BhFrameGenSettings s = new BhFrameGenSettings();
-        s.enabled = sp.getBoolean("enabled", false);
+        // Preserve saved quality values, but never expose an effective enabled state on Mali.
+        s.enabled = sp.getBoolean("enabled", false) && !PhantomMaliGpu.isMali(ctx);
         try { s.preset = Preset.valueOf(sp.getString("preset", "BAL")); }
         catch (Exception e) { s.preset = Preset.BAL; }
         s.flowScale = sp.getFloat("flowScale", s.preset.flowScale);
@@ -55,7 +58,7 @@ public class BhFrameGenSettings {
 
     public void save(Context ctx) {
         SharedPreferences.Editor ed = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
-        ed.putBoolean("enabled", enabled);
+        ed.putBoolean("enabled", enabled && !PhantomMaliGpu.isMali(ctx));
         ed.putString("preset", preset.name());
         ed.putFloat("flowScale", flowScale);
         ed.putInt("model", model);

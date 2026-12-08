@@ -1354,7 +1354,51 @@
 .end method
 
 .method public final e()V
-    .locals 3
+    .locals 4
+
+    # Confirmed Mali uses the existing system-driver branch, never Turnip/Adreno replacement.
+    iget-object v0, p0, Lcom/winemu/core/controller/EnvironmentController;->a:Landroid/content/Context;
+
+    invoke-static {v0}, Lcom/phantom/mali/PhantomMaliRuntime;->useSystemDriver(Landroid/content/Context;)Z
+
+    move-result v0
+
+    if-eqz v0, :phantom_driver_ready
+
+    iget-object v0, p0, Lcom/winemu/core/controller/EnvironmentController;->b:Lcom/winemu/openapi/Config;
+
+    invoke-virtual {v0}, Lcom/winemu/openapi/Config;->u()Lcom/winemu/openapi/Config$GPUDriver;
+
+    move-result-object v1
+
+    invoke-virtual {v1}, Lcom/winemu/openapi/Config$GPUDriver;->b()Z
+
+    move-result v2
+
+    if-nez v2, :phantom_replace_driver
+
+    invoke-virtual {v1}, Lcom/winemu/openapi/Config$GPUDriver;->a()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-virtual {v2}, Ljava/lang/String;->isEmpty()Z
+
+    move-result v2
+
+    if-nez v2, :phantom_driver_ready
+
+    :phantom_replace_driver
+    new-instance v1, Lcom/winemu/openapi/Config$GPUDriver;
+
+    const/4 v2, 0x0
+
+    const-string v3, ""
+
+    invoke-direct {v1, v2, v3}, Lcom/winemu/openapi/Config$GPUDriver;-><init>(ZLjava/lang/String;)V
+
+    invoke-virtual {v0, v1}, Lcom/winemu/openapi/Config;->W(Lcom/winemu/openapi/Config$GPUDriver;)V
+
+    :phantom_driver_ready
 
     .line 1
     iget-object v0, p0, Lcom/winemu/core/controller/EnvironmentController;->b:Lcom/winemu/openapi/Config;
@@ -1732,7 +1776,11 @@
 
     .line 11
     .line 12
-    const-string v2, "1"
+    iget-object v3, p0, Lcom/winemu/core/controller/EnvironmentController;->a:Landroid/content/Context;
+
+    invoke-static {v3}, Lcom/phantom/mali/PhantomMaliRuntime;->defaultDxvkAsync(Landroid/content/Context;)Ljava/lang/String;
+
+    move-result-object v2
 
     .line 13
     .line 14
@@ -2228,6 +2276,8 @@
     .line 83
     iget-object p1, p0, Lcom/winemu/core/controller/EnvironmentController;->f:Lcom/winemu/core/utils/EnvVars;
 
+    iget-object v0, p0, Lcom/winemu/core/controller/EnvironmentController;->a:Landroid/content/Context;
+
     .line 84
     .line 85
     iget-object p0, p0, Lcom/winemu/core/controller/EnvironmentController;->b:Lcom/winemu/openapi/Config;
@@ -2243,6 +2293,9 @@
 
     .line 91
     invoke-virtual {p1, p0}, Lcom/winemu/core/utils/EnvVars;->e(Lcom/winemu/core/utils/EnvVars;)V
+
+    # Config.envVars merged last: remove only unsafe Adreno overrides after that merge.
+    invoke-static {v0, p1}, Lcom/phantom/mali/PhantomMaliRuntime;->finishEnvironment(Landroid/content/Context;Ljava/lang/Object;)V
 
     .line 92
     .line 93

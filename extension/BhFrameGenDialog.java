@@ -1,6 +1,7 @@
 package com.xj.winemu.sidebar;
 
 import android.app.Dialog;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -17,6 +18,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
+
+import com.phantom.mali.PhantomMaliComponents;
+import com.phantom.mali.PhantomMaliGpu;
 
 /**
  * AI Frame Generation settings dialog. Programmatic UI mirrors the visual
@@ -57,7 +61,23 @@ public class BhFrameGenDialog extends Dialog {
             w.setAttributes(lp);
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         }
-        setContentView(buildContentView());
+        if (PhantomMaliGpu.isMali(getContext())) {
+            LinearLayout content = new LinearLayout(getContext());
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.setPadding(dp(24), dp(24), dp(24), dp(24));
+            content.setBackgroundColor(0xff1f1f24);
+            TextView message = new TextView(getContext());
+            message.setText(PhantomMaliComponents.FRAMEGEN_EXPLANATION);
+            message.setTextColor(Color.WHITE);
+            content.addView(message);
+            android.widget.Button close = new android.widget.Button(getContext());
+            close.setText("Close");
+            close.setOnClickListener(v -> dismiss());
+            content.addView(close);
+            setContentView(content);
+        } else {
+            setContentView(buildContentView());
+        }
     }
 
     private View buildContentView() {
@@ -310,6 +330,12 @@ public class BhFrameGenDialog extends Dialog {
     /** Convenience launcher for the smali wiring patch. */
     public static void show(Context ctx) {
         try {
+            if (PhantomMaliGpu.isMali(ctx)) {
+                new AlertDialog.Builder(ctx).setTitle("AI Frame Generation")
+                        .setMessage(PhantomMaliComponents.FRAMEGEN_EXPLANATION)
+                        .setPositiveButton("Close", null).show();
+                return;
+            }
             new BhFrameGenDialog(ctx).show();
         } catch (Exception ignored) {}
     }

@@ -2,6 +2,8 @@ package com.xj.winemu.sidebar;
 
 import android.content.Context;
 
+import com.phantom.mali.PhantomMaliGpu;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -32,6 +34,11 @@ public class BhFrameGenWriter {
      *  package (upstream firmware ships a hardcoded /data/data/com.winemu/... path). */
     public static void applyFromPrefs(Context ctx) {
         BhFrameGenSettings s = BhFrameGenSettings.load(ctx);
+        if (PhantomMaliGpu.isMali(ctx)) {
+            // Clear a stale enabled byte without changing the user's saved quality values.
+            writeEnabled(resolveControlPath(ctx), false);
+            return;
+        }
         write(resolveControlPath(ctx), s);
         ensureIcdJsonForCurrentPackage(ctx);
     }
@@ -62,7 +69,7 @@ public class BhFrameGenWriter {
                 MappedByteBuffer buf = ch.map(FileChannel.MapMode.READ_WRITE, 0, 10);
                 buf.order(ByteOrder.LITTLE_ENDIAN);
 
-                buf.put(2, (byte) (s.enabled ? 1 : 0));
+                buf.put(2, (byte) (s.enabled && !isMaliRuntime() ? 1 : 0));
                 buf.putFloat(4, clampFloat(s.flowScale, 0.2f, 1.0f));
                 buf.put(8, (byte) (s.model & 0x01));
                 buf.put(9, (byte) 2);  // multiplier always 2x
@@ -73,7 +80,7 @@ public class BhFrameGenWriter {
 
     /** Write only the enabled byte (byte 2). */
     public static void writeEnabled(String controlPath, boolean enabled) {
-        writeByteAt(controlPath, 2, (byte) (enabled ? 1 : 0));
+        writeByteAt(controlPath, 2, (byte) (enabled && !isMaliRuntime() ? 1 : 0));
     }
 
     /** Write only the AI model byte (byte 8). */
@@ -116,6 +123,7 @@ public class BhFrameGenWriter {
      *  doesn't exist on real installs (BannerHub forks use varying package IDs).
      *  Idempotent: only writes if contents differ. */
     public static void ensureIcdJsonForCurrentPackage(Context ctx) {
+        if (PhantomMaliGpu.isMali(ctx)) return;
         ensureGameScopeVkLib(ctx);
         try {
             String libPath = resolveIcdLibraryPath(ctx);
@@ -157,6 +165,7 @@ public class BhFrameGenWriter {
      *  the AI frame-gen engine that lives in that lib is gone). Put our bundled copy back
      *  whenever it is missing. Never replaces a lib the firmware itself provides. */
     public static void ensureGameScopeVkLib(Context ctx) {
+        if (PhantomMaliGpu.isMali(ctx)) return;
         try {
             File so = new File(resolveIcdLibraryPath(ctx));
             if (so.isFile() && so.length() > 0) return;
@@ -173,6 +182,17 @@ public class BhFrameGenWriter {
             tmp.setExecutable(true, false);
             if (!tmp.renameTo(so)) tmp.delete();
         } catch (Exception ignored) {}
+    }
+
+    /** Direct writer entry points must not bypass the launch/UI Mali checks. */
+    private static boolean isMaliRuntime() {
+        try {
+            Object app = Class.forName("android.app.ActivityThread")
+                    .getMethod("currentApplication").invoke(null);
+            return app instanceof Context && PhantomMaliGpu.isMali((Context) app);
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
     }
 
     private static void writeByteAt(String controlPath, int offset, byte value) {

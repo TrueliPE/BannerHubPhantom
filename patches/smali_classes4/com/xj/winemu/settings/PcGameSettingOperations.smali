@@ -15495,6 +15495,19 @@
 .method public final k()Lcom/xj/winemu/bean/Box64TranslatorConfig;
     .locals 4
 
+    # Launch-only Mali defaults exist only when no Box64 choice was saved for this game.
+    invoke-static {p0}, Lcom/phantom/mali/PhantomMaliPresets;->box64WhenUnset(Ljava/lang/Object;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    if-eqz v0, :phantom_saved_box64
+
+    check-cast v0, Lcom/xj/winemu/bean/Box64TranslatorConfig;
+
+    return-object v0
+
+    :phantom_saved_box64
+
     .line 1
     const/4 v0, 0x0
 

@@ -13,6 +13,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.phantom.mali.PhantomMaliComponents;
+import com.phantom.mali.PhantomMaliGpu;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -445,10 +448,13 @@ public class BhSettingsExporter {
             // Build editor but don't apply yet — apply after component choice
             SharedPreferences.Editor editor = ctx.getSharedPreferences(
                     SP_PREFIX + gameId, Context.MODE_PRIVATE).edit();
+            final boolean mali = PhantomMaliGpu.isMali(ctx);
             Iterator<String> keys = settings.keys();
             while (keys.hasNext()) {
                 String key = keys.next();
                 Object val = settings.get(key);
+                if (mali && PhantomMaliComponents.isGraphicsSetting(key)
+                        && PhantomMaliComponents.isIncompatibleSelection(val)) continue;
                 if      (val instanceof Boolean) editor.putBoolean(key, (Boolean) val);
                 else if (val instanceof Integer) editor.putInt(key, (Integer) val);
                 else if (val instanceof Long)    editor.putLong(key, (Long) val);
@@ -459,7 +465,10 @@ public class BhSettingsExporter {
             final String fileName = configFile.getName();
             Runnable applySettings = () -> {
                 editor.apply();
-                Toast.makeText(ctx, "Config applied from " + fileName, Toast.LENGTH_LONG).show();
+                Toast.makeText(ctx, "Config applied from " + fileName
+                        + (mali ? "\nMali protection: Adreno/Turnip/FrameGen graphics selections are ignored. "
+                                + "Generic DXVK/VKD3D and your other settings are preserved." : ""),
+                        Toast.LENGTH_LONG).show();
             };
 
             // No components section — apply immediately
@@ -503,11 +512,14 @@ public class BhSettingsExporter {
     private static List<String[]> findMissingComponents(Context ctx, JSONArray components) throws Exception {
         SharedPreferences sp = ctx.getSharedPreferences(SOURCES_SP, Context.MODE_PRIVATE);
         List<String[]> missing = new ArrayList<>();
+        boolean mali = PhantomMaliGpu.isMali(ctx);
         for (int i = 0; i < components.length(); i++) {
             JSONObject c = components.getJSONObject(i);
             String name = c.optString("name", "");
             String url  = c.optString("url",  "");
             String type = c.optString("type", "");
+            if (mali && PhantomMaliComponents.isGraphicsType(type)
+                    && PhantomMaliComponents.isIncompatibleJson(c)) continue;
             if (name.isEmpty() || url.isEmpty()) continue;
             if (!sp.contains(name)) missing.add(new String[]{name, url, type});
         }
@@ -636,6 +648,7 @@ public class BhSettingsExporter {
      * pollution copied verbatim from the imported config file.
      */
     private static void fixGpuDriverName(Context ctx, String gameId, String actualName) {
+        if (PhantomMaliGpu.isMali(ctx) && PhantomMaliComponents.isIncompatible(actualName)) return;
         SharedPreferences gameSp = ctx.getSharedPreferences(SP_PREFIX + gameId, Context.MODE_PRIVATE);
         String current = gameSp.getString("pc_ls_GPU_DRIVER_", "");
         if (current.isEmpty()) return;

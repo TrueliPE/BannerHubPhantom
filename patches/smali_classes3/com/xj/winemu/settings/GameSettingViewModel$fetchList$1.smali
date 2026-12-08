@@ -2965,6 +2965,10 @@
     iget v0, v5, Lcom/xj/winemu/settings/GameSettingViewModel$fetchList$1;->$contentType:I
     invoke-static {v7, v0}, Lcom/xj/landscape/launcher/ui/menu/ComponentInjectorHelper;->appendLocalComponents(Ljava/util/List;I)V
 
+    invoke-static {}, Lcom/blankj/utilcode/util/Utils;->a()Landroid/app/Application;
+    move-result-object v1
+    invoke-static {v1, v7, v0}, Lcom/phantom/mali/PhantomMaliComponents;->filter(Landroid/content/Context;Ljava/util/List;I)V
+
     .line 155
     iget-object v0, v5, Lcom/xj/winemu/settings/GameSettingViewModel$fetchList$1;->$callback:Lkotlin/jvm/functions/Function1;
 

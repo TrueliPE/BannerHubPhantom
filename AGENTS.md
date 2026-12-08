@@ -39,6 +39,9 @@ Upstream: <https://github.com/The412Banner/BannerHub>. Это репозитор
 - `extension/BhFrameGenSettings.java`, `BhFrameGenDialog.java`, `BhFrameGenWiring.java`, `BhFrameGenWriter.java`: существующая FrameGen-интеграция. Не считать её совместимой с Mali без проверки.
 - Полные реализации `GPUInfoQuery`, `Box64Config`, `Box64TranslatorConfig`, `EnvVars`, `Config`, `Container` находятся в базовом APK, а не в checked-in исходниках. Отчёт описывает native API `getGPUDeviceName/getGPUVendor/getGPUDriverVersion/getGPUId`; при использовании учитывать требование главного потока из отчёта.
 - Vortek/panvk не обнаружены в текущем открытом дереве; не обещать существующий переключатель или готовую Mali-совместимость. Сначала проверить фактические возможности базового APK и компонентов.
+- `extension/PhantomMaliGpu.java`, `PhantomMaliRuntime.java`, `PhantomMaliComponents.java` (`com.phantom.mali`): определение Mali/Immortalis по GL renderer, launch-only политика окружения и фильтрация явно Adreno-специфичных компонентов. Не определять GPU по модели телефона/SoC; неизвестный renderer оставляет прежнее поведение. Сохранённые пользовательские настройки не заменять массово.
+- На подтверждённом Mali использовать системный GPU driver вместо Adreno replacement path; не подставлять отсутствующий Vortek/panvk. FrameGen выключен в UI и writer, сохранённые quality/preset остаются. Импорт пропускает явно несовместимые графические компоненты, остальные настройки сохраняет.
+- `tests/mali/` выполняются в облачном Android harness вместе с регрессией запуска: production DEX, ресурсы UI из собранного APK, управляемые renderer fixtures Mali/Adreno/unknown. Снимок `mali-controls.png` подтверждает отображение ограничений, но не измеряет FPS и не доказывает Vulkan-совместимость реального Mali.
 
 ## Добавленные Android-приложения
 

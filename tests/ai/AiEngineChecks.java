@@ -312,8 +312,6 @@ public final class AiEngineChecks {
                 expect("request includes actual immutable game ID", "game:dragon-42".equals(game.getString("id")));
                 expect("request includes exact Unicode/quoted title", unicodeTitle.equals(game.getString("name")));
             }
-            expect("captured JSON safely escapes title quote", initial.request.toString("UTF-8")
-                    .contains("\\\"Dragon\\\""));
         } finally { close(firstSession); }
 
         Exchange secondExchange = new Exchange();

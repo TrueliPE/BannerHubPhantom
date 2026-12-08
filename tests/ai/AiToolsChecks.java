@@ -136,6 +136,18 @@ public final class AiToolsChecks {
             rejects("invalid game identifier fails closed", () -> execute(invalidGame, "propose_config", proposal(LOG_KEY, true)));
             checkComponents(context, bound, review, registry, renderer, a);
             checkLogs(context, bound, review, outside);
+            JSONObject report = execute(bound, "read_diagnostic_report", new JSONObject());
+            expect("diagnostic report is scoped to bound game", "game_a".equals(report.getString("game_id")));
+            expect("report exposes configured GPU renderer", "Adreno (fixture)".equals(report.getJSONObject("device").optString("gpu_renderer", "")));
+            expect("report combines device and current game config", report.has("device")
+                    && "DXVK A".equals(report.getJSONObject("game_config").getJSONObject("settings").getJSONObject("pc_ls_DXVK").getString("name")));
+            expect("report includes installed components and real log evidence", report.getJSONObject("installed_components").getJSONArray("components").toString().contains("ai-DXVK")
+                    && report.getJSONObject("logs").toString().contains("TAIL_MARKER"));
+            expect("report discloses limitations without leaking credentials", report.has("capabilities")
+                    && report.has("diagnostic_status") && !report.toString().contains("fixture-private-key")
+                    && !report.toString().contains("fixture-secret"));
+            rejects("diagnostic cannot redirect bound game", () -> execute(bound, "read_diagnostic_report", new JSONObject().put("gameId", "game_b")));
+            rejects("diagnostic source enum is enforced", () -> execute(bound, "read_diagnostic_report", new JSONObject().put("source", "../../private")));
             JSONObject specs = execute(bound, "get_device_specs", new JSONObject());
             expect("real Android specifications", specs.getInt("sdk") == android.os.Build.VERSION.SDK_INT && specs.getLong("ram_total_mb") > 0);
             expect("no device serial identifiers", !specs.has("serial") && !specs.has("android_id"));
@@ -226,18 +238,39 @@ public final class AiToolsChecks {
         int start = passed;
         expect("real assistant activity", "com.phantom.ai.PhantomAiActivity".equals(activity.getClass().getName()));
         List<View> views = descendants(activity.findViewById(android.R.id.content));
-        Button send = findButton(views, "Send"), cancel = findButton(views, "Cancel request"), settings = findButton(views, "Provider settings");
+        Button send = taggedButton(views, "ai.send"), cancel = taggedButton(views, "ai.cancel"), settings = taggedButton(views, "ai.settings");
         expect("chat controls ready", send != null && send.isEnabled() && cancel != null && !cancel.isEnabled() && settings != null);
-        CheckBox consent = null; EditText input = null; boolean gameTitle = false;
+        CheckBox consent = null; EditText input = null;
+        String expectedName = activity.getIntent().getStringExtra("com.phantom.ai.GAME_NAME");
+        String expectedId = activity.getIntent().getStringExtra("com.phantom.ai.GAME_ID");
+        boolean gameTitle = false;
         for (View view : views) {
             if (view instanceof CheckBox) consent = (CheckBox) view;
-            if (view instanceof EditText) input = (EditText) view;
-            if (view instanceof TextView && ((TextView) view).getText().toString().contains("Regression game")) gameTitle = true;
+            if (view instanceof EditText && "ai.input".equals(view.getTag())) input = (EditText) view;
+            if (view instanceof TextView && expectedName != null && expectedName.equals(((TextView) view).getText().toString())) gameTitle = true;
         }
-        expect("current game visible", gameTitle);
+        expect("current game visible", expectedName != null && !expectedName.isEmpty() && gameTitle);
         expect("provider sharing requires explicit opt in", consent != null && !consent.isChecked());
         expect("message field bounded and not saved", input != null && input.getFilters().length > 0 && !input.isSaveEnabled());
+        View root = activity.findViewById(android.R.id.content).findViewWithTag("ai.root");
+        expect("responsive root measured", root != null && root.getWidth() > 0 && root.getHeight() > 0);
+        View composer = input == null ? null : (View) input.getParent();
+        int[] rootLocation = new int[2], composerLocation = new int[2];
+        if (root != null) root.getLocationOnScreen(rootLocation);
+        if (composer != null) composer.getLocationOnScreen(composerLocation);
+        expect("composer stays inside viewport", composer != null && root != null && composer.getHeight() > 0
+                && composerLocation[1] + composer.getHeight() <= rootLocation[1] + root.getHeight());
+        if (root != null && root.getWidth() >= root.getHeight()) expect("landscape composer is visible", composer != null && composer.getHeight() > 0);
         int originalMessages = messageCount(activity);
+        Button newChat = taggedButton(views, "ai.newChat");
+        expect("new chat button available", newChat != null && newChat.isEnabled());
+        newChat.performClick();
+        List<View> resetViews = descendants(activity.findViewById(android.R.id.content));
+        boolean titleAfterReset = false;
+        for (View view : resetViews) if ("ai.gameName".equals(view.getTag()) && expectedName != null && expectedName.equals(((TextView) view).getText().toString())) titleAfterReset = true;
+        expect("new chat retains actual game title", titleAfterReset);
+        expect("new chat still requires fresh consent", !((CheckBox) activity.findViewById(android.R.id.content).findViewWithTag("ai.consent")).isChecked());
+        originalMessages = messageCount(activity); views = resetViews;
         send.performClick(); expect("no consent cannot send or append", messageCount(activity) == originalMessages && !cancel.isEnabled());
         consent.setChecked(true); input.setText("  "); send.performClick();
         expect("empty send cannot start request", messageCount(activity) == originalMessages && !cancel.isEnabled());
@@ -250,22 +283,52 @@ public final class AiToolsChecks {
             edits++; EditText edit = (EditText) view;
             if ((edit.getInputType() & InputType.TYPE_MASK_VARIATION) == InputType.TYPE_TEXT_VARIATION_PASSWORD) {
                 password = edit.getText().length() == 0 && !edit.isSaveEnabled();
-                expect("key never autofills", android.os.Build.VERSION.SDK_INT < 26
-                        || edit.getImportantForAutofill() == View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+                expect("key never autofills", android.os.Build.VERSION.SDK_INT < 26 || edit.getImportantForAutofill() == View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
             }
         }
         expect("URL model and blank masked key fields", edits == 3 && password);
         expect("key dialog screenshot protected", (dialog.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
-        dialog.dismiss();
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        expect("provider cancel button closes without saving", !dialog.isShowing());
+        Method resetProvider = activity.getClass().getDeclaredMethod("resetProviderSession"); resetProvider.setAccessible(true);
+        resetProvider.invoke(activity);
+        View resetTitle = activity.findViewById(android.R.id.content).findViewWithTag("ai.gameName");
+        expect("provider reset retains real game title", expectedName != null && expectedName.equals(((TextView) resetTitle).getText().toString()));
+        expect("provider reset clears prior sharing consent", !((CheckBox) activity.findViewById(android.R.id.content).findViewWithTag("ai.consent")).isChecked());
+        checkOverlayNameResolver(activity, expectedName, expectedId);
         Class<?> overlay = Class.forName("com.phantom.ai.PhantomAiOverlay");
-        overlay.getMethod("attach", Activity.class).invoke(null, activity);
-        overlay.getMethod("attach", Activity.class).invoke(null, activity);
         expect("non Wine screen never receives overlay", activity.findViewById(android.R.id.content).findViewWithTag("com.phantom.ai.WineOverlay") == null);
-        overlay.getMethod("detach", Activity.class).invoke(null, activity);
-        overlay.getMethod("detach", Activity.class).invoke(null, activity);
+        overlay.getMethod("detach", Activity.class).invoke(null, activity); overlay.getMethod("detach", Activity.class).invoke(null, activity);
         return passed - start;
     }
 
+    private static Button taggedButton(List<View> views, String tag) {
+        for (View view : views) if (view instanceof Button && tag.equals(view.getTag())) return (Button) view;
+        return null;
+    }
+
+    private static void checkOverlayNameResolver(Activity activity, String expectedName, String expectedId) throws Exception {
+        Class<?> overlay = Class.forName("com.phantom.ai.PhantomAiOverlay");
+        Method resolve = overlay.getDeclaredMethod("resolve", Activity.class); resolve.setAccessible(true);
+        String savedId = activity.getIntent().getStringExtra("gameId");
+        String savedName = activity.getIntent().getStringExtra("gameName");
+        activity.getIntent().putExtra("gameId", expectedId); activity.getIntent().putExtra("gameName", expectedName);
+        try {
+            Object game = resolve.invoke(null, activity);
+            expect("overlay resolver uses actual game id", game != null && expectedId.equals(readGameField(game, "id")));
+            expect("overlay resolver preserves actual Unicode title", game != null && expectedName != null && expectedName.equals(readGameField(game, "name")));
+            activity.getIntent().removeExtra("gameName");
+            Object missing = resolve.invoke(null, activity);
+            expect("missing overlay title never substitutes id", missing != null && readGameField(missing, "name") == null);
+        } finally {
+            if (savedId == null) activity.getIntent().removeExtra("gameId"); else activity.getIntent().putExtra("gameId", savedId);
+            if (savedName == null) activity.getIntent().removeExtra("gameName"); else activity.getIntent().putExtra("gameName", savedName);
+        }
+    }
+
+    private static Object readGameField(Object game, String fieldName) throws Exception {
+        Field field = game.getClass().getDeclaredField(fieldName); field.setAccessible(true); return field.get(game);
+    }
     /** Run off-main: click the actual production review dialog without invoking a provider. */
     public static int exerciseApproval(Activity activity) throws Exception {
         if (Looper.myLooper() == Looper.getMainLooper()) throw new AssertionError("Approval checks must run off-main");
@@ -366,10 +429,6 @@ public final class AiToolsChecks {
 
     private static int messageCount(Activity activity) throws Exception {
         Field field = activity.getClass().getDeclaredField("messages"); field.setAccessible(true); return ((ViewGroup) field.get(activity)).getChildCount();
-    }
-    private static Button findButton(List<View> views, String title) {
-        for (View view : views) if (view instanceof Button && title.contentEquals(((Button) view).getText())) return (Button) view;
-        return null;
     }
     private static List<View> descendants(View root) {
         List<View> result = new ArrayList<>(); result.add(root);

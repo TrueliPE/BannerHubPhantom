@@ -18,6 +18,10 @@ public final class PhantomMaliGpu {
     private PhantomMaliGpu() {}
 
     public static boolean isMali(Context context) {
+        return isMaliRenderer(getRenderer(context));
+    }
+
+    public static String getRenderer(Context context) {
         String name = renderer;
         if (name == null) {
             synchronized (PhantomMaliGpu.class) {
@@ -29,7 +33,7 @@ public final class PhantomMaliGpu {
                 }
             }
         }
-        return isMaliRenderer(name);
+        return name;
     }
 
     static boolean isMaliRenderer(String name) {

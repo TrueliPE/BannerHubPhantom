@@ -70,8 +70,9 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
             Activity aiActivity = startActivitySync(new Intent()
                     .setClassName(context, "com.phantom.ai.PhantomAiActivity")
                     .putExtra("com.phantom.ai.GAME_ID", "ai_regression")
-                    .putExtra("com.phantom.ai.GAME_NAME", "Regression game")
+                    .putExtra("com.phantom.ai.GAME_NAME", "The Witcher 3: Wild Hunt — Complete Edition")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            waitForIdleSync();
             final int[] uiChecks = new int[1];
             final Throwable[] aiUiError = new Throwable[1];
             runOnMainSync(() -> {

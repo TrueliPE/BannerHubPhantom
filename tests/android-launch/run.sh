@@ -46,3 +46,12 @@ assert any(node.get('package') == 'com.android.settings' and
 print('Android Settings rendered visible content.')
 PY
 adb exec-out screencap -p > "$WORK/launched-settings.png"
+
+# Exercise the real Activity again in a compact landscape window.
+adb shell wm size 640x360
+trap 'adb shell wm size reset' EXIT
+adb shell am instrument -w -r com.phantom.launchtest/com.phantom.launchtest.AndroidLaunchInstrumentation | tee "$WORK/instrumentation-landscape.txt"
+grep -F 'PHANTOM_AI_TESTS_OK:' "$WORK/instrumentation-landscape.txt"
+grep -F 'PHANTOM_LAUNCH_TESTS_OK:' "$WORK/instrumentation-landscape.txt"
+grep -F 'PHANTOM_MALI_TESTS_OK:' "$WORK/instrumentation-landscape.txt"
+adb exec-out run-as com.phantom.launchtest cat cache/ai-assistant.png > "$WORK/ai-assistant-landscape.png"

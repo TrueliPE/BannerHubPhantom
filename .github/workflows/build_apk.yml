@@ -1159,5 +1159,7 @@ jobs:
             android-launch-results/launched-settings.png
             android-launch-results/mali-controls.png
             android-launch-results/ai-assistant.png
+            android-launch-results/instrumentation-landscape.txt
+            android-launch-results/ai-assistant-landscape.png
           if-no-files-found: warn
           retention-days: 14

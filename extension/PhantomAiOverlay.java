@@ -59,8 +59,8 @@ public final class PhantomAiOverlay {
         // The actual launch Intent's gameId is also used by existing Wine hooks.
         if (id == null || id.isEmpty()) {
             id = activity.getIntent().getStringExtra("gameId");
-            name = activity.getIntent().getStringExtra("gameName");
         }
+        if (name == null || name.trim().isEmpty()) name = activity.getIntent().getStringExtra("gameName");
         if (!PhantomAiTools.validGameId(id)) return null;
         File prefix = null;
         try {
@@ -75,7 +75,7 @@ public final class PhantomAiOverlay {
                 }
             }
         } catch (Exception ignored) { /* No verified prefix means app-private temporary logs only. */ }
-        return new Game(id, name == null || name.isEmpty() ? id : name, prefix);
+        return new Game(id, name, prefix);
     }
 
     private static final class Game {

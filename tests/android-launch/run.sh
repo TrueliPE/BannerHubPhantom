@@ -13,6 +13,15 @@ mv "$WORK/dex/classes.dex" "$WORK/dex/classes19.dex"
 unzip -q "$APK" 'classes*.dex' -d "$WORK/dex"
 "$BUILD_TOOLS/aapt" package -f -M tests/android-launch/AndroidManifest.xml -I "$ANDROID_JAR" -F "$WORK/test-unsigned.apk"
 zip -jq "$WORK/test-unsigned.apk" "$WORK"/dex/*.dex
+# Coroutine dispatcher discovery uses the application's service resources as well as DEX.
+python3 - "$APK" "$WORK/test-unsigned.apk" <<'PY'
+import sys
+from zipfile import ZipFile
+with ZipFile(sys.argv[1]) as source, ZipFile(sys.argv[2], 'a') as target:
+    for name in source.namelist():
+        if name.startswith('META-INF/services/') and not name.endswith('/'):
+            target.writestr(name, source.read(name))
+PY
 "$BUILD_TOOLS/zipalign" -f 4 "$WORK/test-unsigned.apk" "$WORK/test-aligned.apk"
 "$BUILD_TOOLS/apksigner" sign --key testkey.pk8 --cert testkey.x509.pem --out "$WORK/test.apk" "$WORK/test-aligned.apk"
 adb install -r "$WORK/test.apk"

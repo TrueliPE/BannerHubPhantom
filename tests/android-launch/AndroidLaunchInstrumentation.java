@@ -13,6 +13,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Proxy;
 import java.util.Collections;
 
 /** Runs the APK's real DEX classes on Android, without the native GameHub Application. */
@@ -21,6 +22,17 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
             "com.xj.landscape.launcher.launcher.strategy.InstalledAppLaunchStrategy";
     private int passed;
     private Method launch;
+
+    private static final class RecordingApplication extends Application {
+        Intent started;
+        int starts;
+        RecordingApplication(Context context) { attachBaseContext(context); }
+        @Override public void startActivity(Intent intent) {
+            started = intent;
+            starts++;
+            super.startActivity(intent);
+        }
+    }
 
     @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
 
@@ -83,11 +95,12 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
             result("activity context launch", publicLaunch.invoke(launcher, activity, "com.android.settings"), "Success");
 
             // Initialize only utilcode's application reference; native GameHub startup is excluded.
+            RecordingApplication application = new RecordingApplication(context);
             Class<?> utils = Class.forName("com.blankj.utilcode.util.Utils");
             for (Field field : utils.getDeclaredFields()) {
                 if (Modifier.isStatic(field.getModifiers()) && field.getType() == Application.class) {
                     field.setAccessible(true);
-                    field.set(null, context.getApplicationContext());
+                    field.set(null, application);
                 }
             }
             Class<?> paramsClass = Class.forName("com.xj.common.service.bean.GameStartupParams");
@@ -109,6 +122,56 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
                 } catch (Exception error) { throw new RuntimeException(error); }
             });
             result("imported type 1502 without a controller", strategyResult[0], "Success");
+
+            // Execute the same entry called by MyGamesView$launchGame$1, not just its strategy.
+            Class<?> tableClass = Class.forName("com.xj.common.data.table.GameLibraryTable");
+            Class<?> helperClass = Class.forName("com.xj.landscape.launcher.ui.main.me.GameAppLauncherHelper");
+            Class<?> activityClass = Class.forName("androidx.appcompat.app.AppCompatActivity");
+            Class<?> function1 = Class.forName("kotlin.jvm.functions.Function1");
+            Class<?> function2 = Class.forName("kotlin.jvm.functions.Function2");
+            Object helper = helperClass.getField("a").get(null);
+            Method homeLaunch = helperClass.getMethod("w", activityClass, tableClass, function2, function1, function1);
+            Object callback = Proxy.newProxyInstance(function1.getClassLoader(), new Class<?>[] {function1},
+                    (proxy, method, args) -> { throw new AssertionError("Imported launch invoked server/DB callback"); });
+            Object fetch = Proxy.newProxyInstance(function2.getClassLoader(), new Class<?>[] {function2},
+                    (proxy, method, args) -> { throw new AssertionError("Imported launch fetched server startup params"); });
+            Object[] homeActivity = new Object[1];
+            runOnMainSync(() -> {
+                try { homeActivity[0] = activityClass.getConstructor().newInstance(); }
+                catch (Exception error) { throw new RuntimeException(error); }
+            });
+            Constructor<?> tableConstructor = tableClass.getConstructor(long.class, String.class, int.class,
+                    String.class, Integer.class, String.class, String.class, String.class,
+                    java.sql.Date.class, boolean.class, int.class);
+            Class<?> gameTypeClass = Class.forName("com.xj.common.service.bean.GameType");
+            int importedType = (Integer) gameTypeClass.getMethod("getValue")
+                    .invoke(gameTypeClass.getField("MOBILE_INSTALL_APP").get(null));
+            for (String data : new String[] {"{\"name\":\"Regression\"}",
+                    "{\"name\":\"Regression\",\"game_startup_params\":[],\"curStartupParams\":{\"start_type\":1501}}"}) {
+                for (String pkg : new String[] {"com.android.settings", "com.phantom.missing.regression",
+                        context.getPackageName()}) {
+                    Object table = tableConstructor.newInstance(1L, "regression", 1502, pkg, -1,
+                            "", "mobile_install_regression", data, null, false, importedType);
+                    int previousStarts = application.starts;
+                    runOnMainSync(() -> {
+                        try { homeLaunch.invoke(helper, homeActivity[0], table, fetch, callback, callback); }
+                        catch (Exception error) { throw new RuntimeException(error); }
+                    });
+                    boolean installed = pkg.equals("com.android.settings");
+                    expect("home launch count: " + pkg, application.starts == previousStarts + (installed ? 1 : 0));
+                    if (installed) {
+                        expect("home resolves saved package", application.started.getComponent().getPackageName().equals(pkg));
+                        expect("home new task flag", (application.started.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) != 0);
+                    }
+                }
+            }
+            // Leave the final successful home launch visible for the runner's screenshot/dumpsys checks.
+            Object homeTable = tableConstructor.newInstance(1L, "regression", 1502, "com.android.settings", -1,
+                    "", "mobile_install_regression", "{\"name\":\"Regression\"}", null, false, importedType);
+            runOnMainSync(() -> {
+                try { homeLaunch.invoke(helper, homeActivity[0], homeTable, fetch, callback, callback); }
+                catch (Exception error) { throw new RuntimeException(error); }
+            });
             activity.finish();
             output.putString("stream", "PHANTOM_LAUNCH_TESTS_OK: " + passed + " assertions\n");
             finish(Activity.RESULT_OK, output);

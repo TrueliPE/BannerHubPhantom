@@ -59,13 +59,48 @@
 .end method
 
 .method public a(Lcom/xj/launch/strategy/api/LauncherConfig;)Lcom/xj/launch/strategy/api/LaunchResult;
-    .locals 5
+    .locals 3
 
     invoke-static {}, Lcom/blankj/utilcode/util/Utils;->a()Landroid/app/Application;
     move-result-object v0
     invoke-virtual {p1}, Lcom/xj/launch/strategy/api/LauncherConfig;->j()Ljava/lang/String;
     move-result-object v1
-    invoke-static {v0, v1}, Lcom/xj/landscape/launcher/launcher/strategy/InstalledAppLaunchStrategy;->launch(Landroid/content/Context;Ljava/lang/String;)Lcom/xj/launch/strategy/api/LaunchResult;
+    invoke-virtual {p1}, Lcom/xj/launch/strategy/api/LauncherConfig;->g()Ljava/lang/String;
+    move-result-object v2
+    invoke-static {v0, v1, v2}, Lcom/xj/landscape/launcher/launcher/strategy/InstalledAppLaunchStrategy;->launchWithHistory(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Lcom/xj/launch/strategy/api/LaunchResult;
+    move-result-object v0
+    return-object v0
+.end method
+
+# The home library stores the package and display name, but no startup params.
+.method public static launchFromLibrary(Lcom/xj/common/data/table/GameLibraryTable;)Lcom/xj/launch/strategy/api/LaunchResult;
+    .locals 4
+
+    invoke-static {}, Lcom/blankj/utilcode/util/Utils;->a()Landroid/app/Application;
+    move-result-object v0
+    invoke-virtual {p0}, Lcom/xj/common/data/table/GameLibraryTable;->getPackageName()Ljava/lang/String;
+    move-result-object v1
+    sget-object v2, Lcom/xj/common/http/GsonConverter;->c:Lcom/xj/common/http/GsonConverter$Companion;
+    invoke-virtual {v2}, Lcom/xj/common/http/GsonConverter$Companion;->a()Lcom/google/gson/Gson;
+    move-result-object v2
+    invoke-virtual {p0}, Lcom/xj/common/data/table/GameLibraryTable;->getData()Ljava/lang/String;
+    move-result-object v3
+    const-class p0, Lcom/xj/common/service/bean/GameDetailEntity;
+    invoke-virtual {v2, v3, p0}, Lcom/google/gson/Gson;->fromJson(Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/Object;
+    move-result-object v2
+    check-cast v2, Lcom/xj/common/service/bean/GameDetailEntity;
+    invoke-virtual {v2}, Lcom/xj/common/service/bean/GameDetailEntity;->getName()Ljava/lang/String;
+    move-result-object v2
+    invoke-static {v0, v1, v2}, Lcom/xj/landscape/launcher/launcher/strategy/InstalledAppLaunchStrategy;->launchWithHistory(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Lcom/xj/launch/strategy/api/LaunchResult;
+    move-result-object v0
+    return-object v0
+.end method
+
+.method private static launchWithHistory(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Lcom/xj/launch/strategy/api/LaunchResult;
+    .locals 4
+
+    move-object v0, p0
+    invoke-static {p0, p1}, Lcom/xj/landscape/launcher/launcher/strategy/InstalledAppLaunchStrategy;->launch(Landroid/content/Context;Ljava/lang/String;)Lcom/xj/launch/strategy/api/LaunchResult;
     move-result-object v1
 
     instance-of v2, v1, Lcom/xj/launch/strategy/api/LaunchResult$Success;
@@ -73,8 +108,7 @@
 
     # Keep library play-history notifications, without switching controller modes.
     new-instance v0, Lcom/xj/landscape/launcher/event/SendStartGameEvent;
-    invoke-virtual {p1}, Lcom/xj/launch/strategy/api/LauncherConfig;->g()Ljava/lang/String;
-    move-result-object v2
+    move-object v2, p2
     const-string v3, "hid"
     invoke-direct {v0, v2, v3}, Lcom/xj/landscape/launcher/event/SendStartGameEvent;-><init>(Ljava/lang/String;Ljava/lang/String;)V
     const/4 v2, 0x0

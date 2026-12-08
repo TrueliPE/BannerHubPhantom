@@ -60,6 +60,33 @@ jobs:
           echo "Decompiling: $APK"
           java -jar $HOME/bin/apktool.jar d "$APK" -o apktool_out -f
 
+      - name: Inspect home launch entry points
+        run: |
+          python3 << 'PY'
+          from pathlib import Path
+          import shutil
+          root = Path('apktool_out')
+          output = Path('home-launch-inspection')
+          markers = ('Lcom/xj/landscape/launcher/launcher/AppLauncher;->k(',
+                     'Lcom/xj/landscape/launcher/launcher/LauncherHelper;->',
+                     '0x7f1301a0')
+          for path in root.glob('smali*/com/xj/**/*.smali'):
+              text = path.read_text()
+              if not any(marker in text for marker in markers):
+                  continue
+              target = output / path.relative_to(root)
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(path, target)
+          PY
+
+      - name: Upload home launch inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-launch-inspection
+          path: home-launch-inspection/
+          retention-days: 2
+          if-no-files-found: error
+
       - name: Remove uncompilable apktool artifacts
         run: |
           rm -f apktool_out/res/values/raws.xml

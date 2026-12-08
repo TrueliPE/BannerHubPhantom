@@ -60,7 +60,7 @@ public final class AiMenuChecks {
         } finally { parser.close(); }
         if (row == null) throw new AssertionError("Missing Phantom AI native menu row");
         LinearLayout root = new LinearLayout(resources); root.addView(row);
-        PhantomAiGameMenu.bind(root);
+        Class.forName("com.phantom.ai.PhantomAiGameMenu").getMethod("bind", View.class).invoke(null, root);
         clickUntilLaunch(row, activity);
         if (activity.launched == null || activity.launches != 1) throw new AssertionError("Native menu must launch AI once");
         Intent launch = activity.launched;
@@ -70,7 +70,7 @@ public final class AiMenuChecks {
                 || !"Menu Game".equals(launch.getStringExtra("com.phantom.ai.GAME_NAME")))
             throw new AssertionError("Menu lost game identity");
         if (root.getChildCount() != 1) throw new AssertionError("Menu binding must not add overlay controls");
-        PhantomAiGameMenu.bind(root);
+        Class.forName("com.phantom.ai.PhantomAiGameMenu").getMethod("bind", View.class).invoke(null, root);
         activity.launched = null;
         clickUntilLaunch(row, activity);
         if (activity.launches != 2) throw new AssertionError("Rebinding must not duplicate listeners");

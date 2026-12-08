@@ -69,10 +69,11 @@ jobs:
           output = Path('home-launch-inspection')
           markers = ('Lcom/xj/landscape/launcher/launcher/AppLauncher;->k(',
                      'Lcom/xj/landscape/launcher/launcher/LauncherHelper;->',
+                     'Lcom/xj/landscape/launcher/ui/main/me/GameAppLauncherHelper;->',
                      '0x7f1301a0')
           for path in root.glob('smali*/com/xj/**/*.smali'):
               text = path.read_text()
-              if not any(marker in text for marker in markers):
+              if not path.name.startswith('GameAppLauncherHelper') and not any(marker in text for marker in markers):
                   continue
               target = output / path.relative_to(root)
               target.parent.mkdir(parents=True, exist_ok=True)

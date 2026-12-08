@@ -290,7 +290,6 @@ public final class AiToolsChecks {
         expect("URL model and blank masked key fields", edits == 3 && password);
         expect("key dialog screenshot protected", (dialog.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
-        expect("provider cancel button closes without saving", !dialog.isShowing());
         Method resetProvider = activity.getClass().getDeclaredMethod("resetProviderSession"); resetProvider.setAccessible(true);
         resetProvider.invoke(activity);
         View resetTitle = activity.findViewById(android.R.id.content).findViewWithTag("ai.gameName");
@@ -300,6 +299,15 @@ public final class AiToolsChecks {
         Class<?> overlay = Class.forName("com.phantom.ai.PhantomAiOverlay");
         expect("non Wine screen never receives overlay", activity.findViewById(android.R.id.content).findViewWithTag("com.phantom.ai.WineOverlay") == null);
         overlay.getMethod("detach", Activity.class).invoke(null, activity); overlay.getMethod("detach", Activity.class).invoke(null, activity);
+        return passed - start;
+    }
+
+    /** AlertDialog button dismissal is posted to the main queue; check after instrumentation idles. */
+    public static int exerciseProviderClosed(Activity activity) throws Exception {
+        int start = passed;
+        Field field = activity.getClass().getDeclaredField("settingsDialog"); field.setAccessible(true);
+        AlertDialog dialog = (AlertDialog) field.get(activity);
+        expect("provider cancel button closes without saving", dialog == null || !dialog.isShowing());
         return passed - start;
     }
 

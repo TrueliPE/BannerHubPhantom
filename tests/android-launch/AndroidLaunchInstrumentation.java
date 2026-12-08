@@ -83,6 +83,15 @@ public final class AndroidLaunchInstrumentation extends Instrumentation {
             });
             if (aiUiError[0] != null) throw new AssertionError("Assistant UI", aiUiError[0]);
             aiPassed += uiChecks[0];
+            waitForIdleSync();
+            runOnMainSync(() -> {
+                try {
+                    uiChecks[0] = (Integer) Class.forName("com.phantom.ai.AiToolsChecks")
+                            .getMethod("exerciseProviderClosed", Activity.class).invoke(null, aiActivity);
+                } catch (Throwable error) { aiUiError[0] = error; }
+            });
+            if (aiUiError[0] != null) throw new AssertionError("Provider dialog dismissal", aiUiError[0]);
+            aiPassed += uiChecks[0];
             aiPassed += (Integer) Class.forName("com.phantom.ai.AiToolsChecks")
                     .getMethod("exerciseApproval", Activity.class).invoke(null, aiActivity);
             waitForIdleSync();

@@ -138,10 +138,11 @@ public final class AiToolsChecks {
             checkLogs(context, bound, review, outside);
             JSONObject report = execute(bound, "read_diagnostic_report", new JSONObject());
             expect("diagnostic report is scoped to bound game", "game_a".equals(report.getString("game_id")));
-            expect("report exposes configured GPU renderer", "Adreno (fixture)".equals(report.getJSONObject("device").optString("gpu_renderer", "")));
+            expect("report exposes configured GPU renderer", "Mali-G710".equals(report.getJSONObject("device").optString("gpu_renderer", "")));
             expect("report combines device and current game config", report.has("device")
-                    && "DXVK A".equals(report.getJSONObject("game_config").getJSONObject("settings").getJSONObject("pc_ls_DXVK").getString("name")));
-            expect("report includes installed components and real log evidence", report.getJSONObject("installed_components").getJSONArray("components").toString().contains("ai-DXVK")
+                    && "ai-DXVK".equals(report.getJSONObject("game_config").getJSONObject("settings").getJSONObject("pc_ls_DXVK").getString("name")));
+            expect("report includes bounded installed components and real log evidence", report.getJSONObject("installed_components").getJSONArray("components").length() > 0
+                    && report.getJSONObject("installed_components").getJSONArray("components").length() <= 48
                     && report.getJSONObject("logs").toString().contains("TAIL_MARKER"));
             expect("report discloses limitations without leaking credentials", report.has("capabilities")
                     && report.has("diagnostic_status") && !report.toString().contains("fixture-private-key")

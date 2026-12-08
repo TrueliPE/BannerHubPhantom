@@ -60,6 +60,27 @@ jobs:
           echo "Decompiling: $APK"
           java -jar $HOME/bin/apktool.jar d "$APK" -o apktool_out -f
 
+      - name: Inspect Mali integration contracts
+        run: |
+          python3 << 'PY'
+          from pathlib import Path
+          import shutil
+          names = {'EnvVars.smali', 'Config.smali', 'Config$GPUDriver.smali', 'Box64Config.smali', 'DialogSettingListItemEntity.smali', 'EnvLayerEntity.smali'}
+          for path in Path('apktool_out').glob('smali*/com/**/*.smali'):
+              if path.name in names and ('winemu' in str(path) or path.name in {'DialogSettingListItemEntity.smali', 'EnvLayerEntity.smali'}):
+                  target = Path('mali-contracts') / path.relative_to('apktool_out')
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copyfile(path, target)
+          PY
+
+      - name: Upload Mali integration contracts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mali-contracts
+          path: mali-contracts/
+          retention-days: 2
+          if-no-files-found: error
+
       - name: Remove uncompilable apktool artifacts
         run: |
           rm -f apktool_out/res/values/raws.xml
